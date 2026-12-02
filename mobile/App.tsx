@@ -7470,6 +7470,7 @@ function WalletAppShellContent({
                   setAppUser((current) => (current ? { ...current, volunteerListOptIn } : current));
                 }}
                 onToast={showToast}
+                signerName={appUser?.name ?? ""}
               />
             ) : tab === "map" ? (
               <MapScreen

@@ -663,6 +663,50 @@ export interface AppVolunteerViewerState {
   signedUp: boolean;
   signupId?: string | null;
   redeemed: boolean;
+  /** Ids of the event's waivers this person still has to sign before signing up. */
+  waiversOutstanding?: string[];
+}
+
+/** A waiver named on an event. Its text comes from getVolunteerEventWaivers. */
+export interface AppVolunteerEventWaiverRef {
+  formId: string;
+  slug: string;
+  title: string;
+}
+
+export interface AppEventWaiverChoice {
+  id: string;
+  label: string;
+  description: string;
+}
+
+/** A waiver's exact current text, as the signup shows it. */
+export interface AppEventWaiver {
+  formId: string;
+  slug: string;
+  title: string;
+  summary: string;
+  version: number;
+  body: string;
+  choicesPrompt: string;
+  choices: AppEventWaiverChoice[];
+  guardianSection: boolean;
+  alreadySigned: boolean;
+}
+
+/** One waiver signed inside a signup. */
+export interface AppEventWaiverSignature {
+  formId: string;
+  version: number;
+  signerName: string;
+  choice: string;
+  isMinor: boolean;
+  guardianName: string;
+  guardianRelationship: string;
+  /** data:image/png;base64,… */
+  signaturePng: string;
+  guardianSignaturePng: string;
+  esignConsent: boolean;
 }
 
 export interface AppVolunteerEvent {
@@ -687,6 +731,8 @@ export interface AppVolunteerEvent {
   status: AppVolunteerEventStatus;
   location?: AppVolunteerLocation | null;
   viewer?: AppVolunteerViewerState | null;
+  /** Waivers volunteers sign as part of signing up. Empty for most events. */
+  waivers?: AppVolunteerEventWaiverRef[];
 }
 
 export interface AppVolunteerOrganizerFacet extends AppVolunteerOrganizer {
@@ -716,6 +762,8 @@ export interface AppVolunteerEventQuery {
 
 export interface AppVolunteerSignupInput {
   volunteerListOptIn?: boolean;
+  /** The event's outstanding waivers, signed. */
+  waiverSignatures?: AppEventWaiverSignature[];
 }
 
 export interface AppVolunteerSignupResult {

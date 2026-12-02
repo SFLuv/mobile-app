@@ -55,6 +55,7 @@ import {
   AppVolunteerSignupInfo,
   AppVolunteerSignupInput,
   AppVolunteerSignupResult,
+  AppEventWaiver,
   AppVolunteerViewerState,
   AppWallet,
   AppWalletOwnerLookup,
@@ -728,6 +729,10 @@ function volunteerSignupMessage(reason?: string): string {
       return "Too many sign up attempts. Please wait a moment and try again.";
     case "validation_error":
       return "Some of your account details are missing. Add your name and email in Settings, then try again.";
+    case "waivers_required":
+      return "Please sign this event's waiver before signing up.";
+    case "waiver_updated":
+      return "A waiver for this event was just updated. Please review it and sign again.";
     default:
       return "Unable to sign you up right now. Please try again.";
   }
@@ -1737,6 +1742,51 @@ function mapVolunteerViewer(input: unknown): AppVolunteerViewerState | null {
     signedUp: record.signed_up === true,
     signupId: readOptionalString(record.signup_id) ?? null,
     redeemed: record.redeemed === true,
+    waiversOutstanding: Array.isArray(record.waivers_outstanding)
+      ? record.waivers_outstanding.filter((id): id is string => typeof id === "string")
+      : [],
+  };
+}
+
+function mapVolunteerEventWaiverRefs(input: unknown) {
+  if (!Array.isArray(input)) {
+    return [];
+  }
+  return input
+    .map((entry) => {
+      const record = readRecord(entry);
+      return {
+        formId: asString(record.form_id),
+        slug: asString(record.slug),
+        title: asString(record.title),
+      };
+    })
+    .filter((waiver) => waiver.formId !== "" && waiver.title !== "");
+}
+
+function mapEventWaiver(input: unknown): AppEventWaiver | null {
+  const record = readRecord(input);
+  const formId = readOptionalString(record.form_id);
+  if (!formId) {
+    return null;
+  }
+  const config = readRecord(record.config);
+  return {
+    formId,
+    slug: asString(record.slug),
+    title: asString(record.title, "Waiver"),
+    summary: asString(record.summary),
+    version: readOptionalNumber(record.version) ?? 0,
+    body: asString(record.body),
+    choicesPrompt: asString(config.choices_prompt),
+    choices: Array.isArray(config.choices)
+      ? config.choices.map((choice) => {
+          const c = readRecord(choice);
+          return { id: asString(c.id), label: asString(c.label), description: asString(c.description) };
+        })
+      : [],
+    guardianSection: config.guardian_section === true,
+    alreadySigned: record.already_signed === true,
   };
 }
 
@@ -1802,6 +1852,7 @@ function mapVolunteerEvent(input: unknown): AppVolunteerEvent | null {
         : "scheduled",
     location: mapVolunteerLocation(record.location),
     viewer: mapVolunteerViewer(record.viewer),
+    waivers: mapVolunteerEventWaiverRefs(record.waivers),
   };
 }
 
@@ -3291,6 +3342,18 @@ export class AppBackendClient {
     return event;
   }
 
+  /** The exact current text of the waivers an event requires, and which this account already signed. */
+  async getVolunteerEventWaivers(eventId: string): Promise<AppEventWaiver[]> {
+    const response = await this.authFetch(`${VOLUNTEER_EVENTS_PATH}/${encodeURIComponent(eventId)}/waivers`);
+    if (!response.ok) {
+      await throwRequestError(response, "Unable to load this event's waiver");
+    }
+    const record = readRecord(await response.json());
+    return (Array.isArray(record.waivers) ? record.waivers : [])
+      .map((entry) => mapEventWaiver(entry))
+      .filter((waiver): waiver is AppEventWaiver => waiver !== null);
+  }
+
   async signUpForVolunteerEvent(
     eventId: string,
     input: AppVolunteerSignupInput = {},
@@ -3298,18 +3361,43 @@ export class AppBackendClient {
     const response = await this.authFetch(`${VOLUNTEER_EVENTS_PATH}/${encodeURIComponent(eventId)}/signup`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ volunteer_list_opt_in: input.volunteerListOptIn === true }),
+      body: JSON.stringify({
+        volunteer_list_opt_in: input.volunteerListOptIn === true,
+        // Sent whenever the caller collected some; an empty list still says
+        // "this app knows about waivers", so the server's message fits.
+        ...(input.waiverSignatures
+          ? {
+              waiver_signatures: input.waiverSignatures.map((signature) => ({
+                form_id: signature.formId,
+                version: signature.version,
+                signer_name: signature.signerName,
+                choice: signature.choice,
+                is_minor: signature.isMinor,
+                guardian_name: signature.guardianName,
+                guardian_relationship: signature.guardianRelationship,
+                signature_png: signature.signaturePng,
+                guardian_signature_png: signature.guardianSignaturePng,
+                esign_consent: signature.esignConsent,
+              })),
+            }
+          : {}),
+      }),
     });
 
     if (!response.ok) {
       const detail = await readResponseDetail(response);
       let reason: string | undefined;
+      let message: string | undefined;
       try {
-        reason = (JSON.parse(detail) as { reason?: string }).reason;
+        const parsed = JSON.parse(detail) as { reason?: string; message?: string };
+        reason = parsed.reason;
+        message = parsed.message;
       } catch {
         reason = undefined;
       }
-      throw new AppVolunteerSignupError(volunteerSignupMessage(reason), reason, response.status);
+      // The server names exactly what was wrong with a signature.
+      const text = reason === "waiver_invalid" && message ? message : volunteerSignupMessage(reason);
+      throw new AppVolunteerSignupError(text, reason, response.status);
     }
 
     const record = readRecord(await response.json());
