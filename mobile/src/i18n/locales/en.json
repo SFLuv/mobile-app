@@ -1824,6 +1824,7 @@
     "signNow": "Sign now",
     "signAndSave": "Sign",
     "signedThanks": "Thanks, you've signed everything this event needs.",
-    "alreadySignedUpIntro": "You're signed up for {{title}}. It now asks volunteers to sign the following. Please read it carefully."
+    "alreadySignedUpIntro": "You're signed up for {{title}}. An additional waiver is required for this event.",
+    "alreadySignedUpIntroPlural": "You're signed up for {{title}}. Additional waivers are required for this event."
   }
 }

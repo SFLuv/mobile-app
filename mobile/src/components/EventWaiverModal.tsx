@@ -241,7 +241,9 @@ export function EventWaiverModal({
               {waivers.length === 0
                 ? t("waivers.nothingLeftToSign")
                 : alreadySignedUp
-                  ? t("waivers.alreadySignedUpIntro", { title: eventTitle })
+                  ? waivers.length > 1
+                    ? t("waivers.alreadySignedUpIntroPlural", { title: eventTitle })
+                    : t("waivers.alreadySignedUpIntro", { title: eventTitle })
                   : waivers.length > 1
                   ? t("waivers.introPlural", { title: eventTitle })
                   : t("waivers.intro", { title: eventTitle })}
