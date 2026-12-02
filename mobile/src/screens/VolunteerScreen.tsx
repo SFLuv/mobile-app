@@ -757,6 +757,9 @@ export function VolunteerScreen({
   );
 
   const [waiverModalOpen, setWaiverModalOpen] = useState(false);
+  // "signup" signs as part of signing up; "signed-up" signs waivers an event
+  // asks for after this person already signed up.
+  const [waiverMode, setWaiverMode] = useState<"signup" | "signed-up">("signup");
   // Waivers this account still owes for the open event. When the viewer block
   // is missing, assume all of them; the server has the final say either way.
   const outstandingWaivers = selectedEvent?.waivers?.length
@@ -846,6 +849,31 @@ export function VolunteerScreen({
     volunteerListOptIn,
   ]);
 
+  /** Signs waivers for an existing signup. Resolves true when they were recorded. */
+  const signOutstandingWaivers = useCallback(
+    async (signatures: AppEventWaiverSignature[]): Promise<boolean> => {
+      if (!backendClient || !selectedEvent) {
+        return false;
+      }
+      try {
+        await backendClient.signVolunteerEventWaivers(selectedEvent.id, signatures);
+        const next: AppVolunteerEvent = {
+          ...selectedEvent,
+          viewer: selectedEvent.viewer ? { ...selectedEvent.viewer, waiversOutstanding: [] } : selectedEvent.viewer,
+        };
+        applyEventUpdate(next);
+        setSelectedEvent(next);
+        setWaiverModalOpen(false);
+        onToast?.(t("waivers.signedThanks"), "success");
+        return true;
+      } catch (error) {
+        onToast?.((error as Error)?.message || t("volunteer.unableToSignYouUp"), "error");
+        return false;
+      }
+    },
+    [applyEventUpdate, backendClient, onToast, selectedEvent],
+  );
+
   const cancelSignup = useCallback(async () => {
     if (!backendClient || !selectedEvent) {
       return;
@@ -927,9 +955,15 @@ export function VolunteerScreen({
         signupOptIn={signupOptIn}
         onSignupOptInChange={setSignupOptIn}
         waiverCount={outstandingWaivers.length}
+        onSignOutstandingWaivers={() => {
+          haptics();
+          setWaiverMode("signed-up");
+          setWaiverModalOpen(true);
+        }}
         onConfirmSignup={() => {
           if (outstandingWaivers.length > 0) {
             setSignupSheetOpen(false);
+            setWaiverMode("signup");
             setWaiverModalOpen(true);
             return;
           }
@@ -947,7 +981,10 @@ export function VolunteerScreen({
             const waivers = await backendClient.getVolunteerEventWaivers(selectedEvent.id);
             return waivers.filter((waiver) => !waiver.alreadySigned);
           }}
-          onSubmit={(signatures) => confirmInternalSignup(signatures)}
+          alreadySignedUp={waiverMode === "signed-up"}
+          onSubmit={(signatures) =>
+            waiverMode === "signed-up" ? signOutstandingWaivers(signatures) : confirmInternalSignup(signatures)
+          }
           onClose={() => setWaiverModalOpen(false)}
         />
       ) : null}
@@ -1425,6 +1462,7 @@ function EventDetail({
   onOpenSignupSheet,
   onOpenOrganizer,
   onCancelSignup,
+  onSignOutstandingWaivers,
   signupSheetOpen,
   signupOptIn,
   alreadyOnVolunteerList,
@@ -1453,6 +1491,8 @@ function EventDetail({
   onOpenSignupSheet: () => void;
   onOpenOrganizer: (event: AppVolunteerEvent) => void;
   onCancelSignup: () => void;
+  /** Opens the waiver sheet for someone already signed up who owes a waiver. */
+  onSignOutstandingWaivers?: () => void;
   signupSheetOpen: boolean;
   signupOptIn: boolean;
   alreadyOnVolunteerList: boolean;
@@ -1612,6 +1652,29 @@ function EventDetail({
                 <View style={styles.signedUpBanner}>
                   <Ionicons name="checkmark-circle" size={16} color={palette.success} />
                   <Text style={styles.signedUpBannerText}>{t("volunteer.youAreSignedUpFor")}</Text>
+                </View>
+              ) : null}
+
+              {/* Signed up already, but the event has since added (or changed) a waiver. */}
+              {signedUp &&
+              event.status !== "cancelled" &&
+              event.status !== "ended" &&
+              (event.viewer?.waiversOutstanding?.length ?? 0) > 0 ? (
+                <View style={styles.waiverOwedBanner}>
+                  <View style={styles.waiverOwedRow}>
+                    <Ionicons name="document-text-outline" size={16} color={palette.warning} />
+                    <Text style={styles.waiverOwedText}>
+                      {t("waivers.nowAsksYouToSign", {
+                        titles: (event.waivers ?? [])
+                          .filter((waiver) => event.viewer?.waiversOutstanding?.includes(waiver.formId))
+                          .map((waiver) => waiver.title)
+                          .join(", "),
+                      })}
+                    </Text>
+                  </View>
+                  <Pressable style={styles.waiverOwedButton} onPress={onSignOutstandingWaivers}>
+                    <Text style={styles.waiverOwedButtonText}>{t("waivers.signNow")}</Text>
+                  </Pressable>
                 </View>
               ) : null}
 
@@ -2311,6 +2374,36 @@ function createStyles(palette: Palette, shadows: ReturnType<typeof getShadows>, 
       paddingVertical: 8,
       borderRadius: radii.sm,
       backgroundColor: isDark ? "rgba(78, 195, 140, 0.14)" : "rgba(19, 115, 51, 0.08)",
+    },
+    waiverOwedBanner: {
+      gap: spacing.sm,
+      padding: spacing.sm,
+      borderRadius: radii.sm,
+      backgroundColor: isDark ? "rgba(245, 166, 35, 0.14)" : "rgba(196, 120, 0, 0.08)",
+    },
+    waiverOwedRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 6,
+    },
+    waiverOwedText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: "600",
+      color: palette.text,
+      lineHeight: 18,
+    },
+    waiverOwedButton: {
+      alignSelf: "flex-start",
+      backgroundColor: palette.primary,
+      borderRadius: radii.pill,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 8,
+    },
+    waiverOwedButtonText: {
+      color: palette.white,
+      fontSize: 13,
+      fontWeight: "700",
     },
     signedUpBannerText: {
       flex: 1,

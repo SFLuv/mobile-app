@@ -1819,6 +1819,11 @@
     "eventNeedsWaiver": "This event asks you to sign a waiver as part of signing up.",
     "introPlural": "{{title}} asks volunteers to sign these before signing up. Please read each one carefully.",
     "eventNeedsWaivers": "This event asks you to sign {{count}} waivers as part of signing up.",
-    "nothingLeftToSign": "You've already signed everything this event needs."
+    "nothingLeftToSign": "You've already signed everything this event needs.",
+    "nowAsksYouToSign": "This event now asks you to sign: {{titles}}.",
+    "signNow": "Sign now",
+    "signAndSave": "Sign",
+    "signedThanks": "Thanks, you've signed everything this event needs.",
+    "alreadySignedUpIntro": "You're signed up for {{title}}. It now asks volunteers to sign the following. Please read it carefully."
   }
 }

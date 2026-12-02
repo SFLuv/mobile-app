@@ -56,6 +56,7 @@ import {
   AppVolunteerSignupInput,
   AppVolunteerSignupResult,
   AppEventWaiver,
+  AppEventWaiverSignature,
   AppVolunteerViewerState,
   AppWallet,
   AppWalletOwnerLookup,
@@ -1764,6 +1765,21 @@ function mapVolunteerEventWaiverRefs(input: unknown) {
     .filter((waiver) => waiver.formId !== "" && waiver.title !== "");
 }
 
+function toWireWaiverSignatures(signatures: AppEventWaiverSignature[]) {
+  return signatures.map((signature) => ({
+    form_id: signature.formId,
+    version: signature.version,
+    signer_name: signature.signerName,
+    choice: signature.choice,
+    is_minor: signature.isMinor,
+    guardian_name: signature.guardianName,
+    guardian_relationship: signature.guardianRelationship,
+    signature_png: signature.signaturePng,
+    guardian_signature_png: signature.guardianSignaturePng,
+    esign_consent: signature.esignConsent,
+  }));
+}
+
 function mapEventWaiver(input: unknown): AppEventWaiver | null {
   const record = readRecord(input);
   const formId = readOptionalString(record.form_id);
@@ -3342,6 +3358,33 @@ export class AppBackendClient {
     return event;
   }
 
+  /**
+   * Signs waivers an event asks for after this account already signed up (an
+   * admin added one, or a waiver changed). The signup itself is untouched.
+   */
+  async signVolunteerEventWaivers(eventId: string, signatures: AppEventWaiverSignature[]): Promise<number> {
+    const response = await this.authFetch(`${VOLUNTEER_EVENTS_PATH}/${encodeURIComponent(eventId)}/waivers/sign`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ waiver_signatures: toWireWaiverSignatures(signatures) }),
+    });
+    if (!response.ok) {
+      const detail = await readResponseDetail(response);
+      let reason: string | undefined;
+      let message: string | undefined;
+      try {
+        const parsed = JSON.parse(detail) as { reason?: string; message?: string };
+        reason = parsed.reason;
+        message = parsed.message;
+      } catch {
+        reason = undefined;
+      }
+      const text = reason === "waiver_invalid" && message ? message : volunteerSignupMessage(reason);
+      throw new AppVolunteerSignupError(text, reason, response.status);
+    }
+    return readOptionalNumber(readRecord(await response.json()).signed) ?? 0;
+  }
+
   /** The exact current text of the waivers an event requires, and which this account already signed. */
   async getVolunteerEventWaivers(eventId: string): Promise<AppEventWaiver[]> {
     const response = await this.authFetch(`${VOLUNTEER_EVENTS_PATH}/${encodeURIComponent(eventId)}/waivers`);
@@ -3365,22 +3408,7 @@ export class AppBackendClient {
         volunteer_list_opt_in: input.volunteerListOptIn === true,
         // Sent whenever the caller collected some; an empty list still says
         // "this app knows about waivers", so the server's message fits.
-        ...(input.waiverSignatures
-          ? {
-              waiver_signatures: input.waiverSignatures.map((signature) => ({
-                form_id: signature.formId,
-                version: signature.version,
-                signer_name: signature.signerName,
-                choice: signature.choice,
-                is_minor: signature.isMinor,
-                guardian_name: signature.guardianName,
-                guardian_relationship: signature.guardianRelationship,
-                signature_png: signature.signaturePng,
-                guardian_signature_png: signature.guardianSignaturePng,
-                esign_consent: signature.esignConsent,
-              })),
-            }
-          : {}),
+        ...(input.waiverSignatures ? { waiver_signatures: toWireWaiverSignatures(input.waiverSignatures) } : {}),
       }),
     });
 

@@ -42,7 +42,10 @@ export function EventWaiverModal({
   loadWaivers,
   onSubmit,
   onClose,
+  alreadySignedUp = false,
 }: {
+  /** Signing waivers for a signup that already exists, rather than signing up. */
+  alreadySignedUp?: boolean;
   visible: boolean;
   eventTitle: string;
   defaultSignerName: string;
@@ -237,7 +240,9 @@ export function EventWaiverModal({
             <Text style={styles.body}>
               {waivers.length === 0
                 ? t("waivers.nothingLeftToSign")
-                : waivers.length > 1
+                : alreadySignedUp
+                  ? t("waivers.alreadySignedUpIntro", { title: eventTitle })
+                  : waivers.length > 1
                   ? t("waivers.introPlural", { title: eventTitle })
                   : t("waivers.intro", { title: eventTitle })}
             </Text>
@@ -318,7 +323,9 @@ export function EventWaiverModal({
               onPress={() => void submit()}
             >
               {busy ? <ThemedActivityIndicator size="small" color={palette.white} /> : null}
-              <Text style={styles.primaryButtonText}>{busy ? t("waivers.signingUp") : t("waivers.signAndSignUp")}</Text>
+              <Text style={styles.primaryButtonText}>
+                {busy ? t("waivers.signingUp") : alreadySignedUp ? t("waivers.signAndSave") : t("waivers.signAndSignUp")}
+              </Text>
             </Pressable>
             <Text style={styles.muted}>{t("waivers.copyEmailed")}</Text>
           </ScrollView>
