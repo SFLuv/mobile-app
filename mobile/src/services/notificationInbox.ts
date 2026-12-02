@@ -12,7 +12,8 @@ const MAX_ITEMS = 50;
  * notification has served its purpose and should disappear.
  */
 export type NotificationTarget =
-  | { kind: "volunteer-event"; eventId: string }
+  /** signWaivers: open straight into signing what the event now asks for. */
+  | { kind: "volunteer-event"; eventId: string; signWaivers?: boolean }
   | { kind: "volunteer" }
   | { kind: "improver" }
   // Tax is not a role, so it cannot route to a role panel: a merchant, a
@@ -83,6 +84,10 @@ export function targetFromData(data: Record<string, unknown> | undefined): Notif
   const type = asString(data?.type);
   const eventId = asString(data?.event_id);
 
+  // "Sign the waiver for …": land on the signing sheet, not just the event.
+  if (type === "volunteer_event_waivers" && eventId) {
+    return { kind: "volunteer-event", eventId, signWaivers: true };
+  }
   if (type.startsWith("volunteer_event_")) {
     return eventId ? { kind: "volunteer-event", eventId } : { kind: "volunteer" };
   }

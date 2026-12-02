@@ -2081,6 +2081,8 @@ function WalletAppShellContent({
   const [volunteerRouteRequest, setVolunteerRouteRequest] = useState<{
     eventId: string | null;
     nonce: number;
+    /** Open the event's waiver-signing sheet once it loads. */
+    signWaivers?: boolean;
   }>({ eventId: null, nonce: 0 });
   // Opening Messages at a particular thread (from a Bulletin post, a push, or
   // after paying in a chat) goes through a nonce, like the volunteer panel.
@@ -3970,8 +3972,8 @@ function WalletAppShellContent({
   // mid-dismissal made it silently drop the presentation and never retry.
   // Navigating between tabs has no such race, so the deferral is gone.
 
-  const openVolunteerPanel = useCallback((eventId: string | null = null) => {
-    setVolunteerRouteRequest((current) => ({ eventId, nonce: current.nonce + 1 }));
+  const openVolunteerPanel = useCallback((eventId: string | null = null, signWaivers = false) => {
+    setVolunteerRouteRequest((current) => ({ eventId, nonce: current.nonce + 1, signWaivers }));
     setTab("volunteer");
   }, []);
 
@@ -4132,7 +4134,7 @@ function WalletAppShellContent({
       switch (target.kind) {
         case "volunteer-event":
           if (canAccessVolunteerPanel) {
-            openVolunteerPanel(target.eventId);
+            openVolunteerPanel(target.eventId, target.signWaivers === true);
           }
           return;
         case "volunteer":
@@ -7465,11 +7467,13 @@ function WalletAppShellContent({
                 }
                 requestedEventId={volunteerRouteRequest.eventId}
                 requestedEventNonce={volunteerRouteRequest.nonce}
+                requestedSignWaivers={volunteerRouteRequest.signWaivers === true}
                 volunteerListOptIn={appUser?.volunteerListOptIn}
                 onVolunteerListOptInChange={(volunteerListOptIn) => {
                   setAppUser((current) => (current ? { ...current, volunteerListOptIn } : current));
                 }}
                 onToast={showToast}
+                signerName={appUser?.name ?? ""}
               />
             ) : tab === "map" ? (
               <MapScreen

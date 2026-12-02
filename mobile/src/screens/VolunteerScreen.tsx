@@ -27,6 +27,7 @@ import {
   VOLUNTEER_EVENT_PAGE_SIZE,
 } from "../services/appBackend";
 import {
+  AppEventWaiverSignature,
   AppVolunteerEvent,
   AppVolunteerEventWindow,
   AppVolunteerLocation,
@@ -36,6 +37,7 @@ import {
 } from "../types/app";
 import { Palette, getShadows, radii, spacing, useAppTheme } from "../theme";
 import { W9EscrowCard } from "../components/W9EscrowCard";
+import { EventWaiverModal } from "../components/EventWaiverModal";
 import { triggerClickHaptic } from "../utils/haptics";
 import { ICON_FACE, ICON_TEXT_COLOR, ICON_TEXT_NUDGE_EM, merchantInitials } from "../utils/merchantIcon";
 import { t } from "../i18n";
@@ -65,10 +67,14 @@ type Props = {
   /** Deep link target: opens straight into an event detail when it changes. */
   requestedEventId?: string | null;
   requestedEventNonce?: number;
+  /** With requestedEventId: go straight to signing the waivers it now asks for. */
+  requestedSignWaivers?: boolean;
   /** The account's current volunteer-list state; undefined until the backend says. */
   volunteerListOptIn?: boolean;
   onVolunteerListOptInChange?: (optedIn: boolean) => void;
   onToast?: (message: string, tone: "info" | "success" | "error") => void;
+  /** The account's name, prefilled as the signer when an event has waivers. */
+  signerName?: string;
 };
 
 type VolunteerFeed = "upcoming" | "past" | "mine";
@@ -250,10 +256,12 @@ export function VolunteerScreen({
   hapticsEnabled,
   requestedEventId,
   requestedEventNonce,
+  requestedSignWaivers = false,
   volunteerListOptIn,
   onVolunteerListOptInChange,
   onToast,
   onShareEvent,
+  signerName = "",
 }: Props) {
   const { palette, shadows, isDark } = useAppTheme();
   const styles = useMemo(() => createStyles(palette, shadows, isDark), [palette, shadows, isDark]);
@@ -526,6 +534,7 @@ export function VolunteerScreen({
         }
         setSelectedEvent(full);
         applyEventUpdate(full);
+        return full;
       } catch (error) {
         if (detailRequestRef.current !== requestId) {
           return;
@@ -566,7 +575,18 @@ export function VolunteerScreen({
     if (!requestedEventId) {
       return;
     }
-    void openEvent({ id: requestedEventId });
+    void openEvent({ id: requestedEventId }).then((full) => {
+      // From a "Sign the waiver" notification: straight to the signing sheet,
+      // if there is still something to sign (it may have been signed since).
+      if (
+        requestedSignWaivers &&
+        full?.viewer?.signedUp &&
+        (full.viewer.waiversOutstanding?.length ?? 0) > 0
+      ) {
+        setWaiverMode("signed-up");
+        setWaiverModalOpen(true);
+      }
+    });
     // openEvent is intentionally omitted: the nonce is the trigger, not identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedEventId, requestedEventNonce]);
@@ -751,14 +771,26 @@ export function VolunteerScreen({
     [haptics, onToast],
   );
 
-  const confirmInternalSignup = useCallback(async () => {
+  const [waiverModalOpen, setWaiverModalOpen] = useState(false);
+  // "signup" signs as part of signing up; "signed-up" signs waivers an event
+  // asks for after this person already signed up.
+  const [waiverMode, setWaiverMode] = useState<"signup" | "signed-up">("signup");
+  // Waivers this account still owes for the open event. When the viewer block
+  // is missing, assume all of them; the server has the final say either way.
+  const outstandingWaivers = selectedEvent?.waivers?.length
+    ? (selectedEvent.viewer?.waiversOutstanding ?? selectedEvent.waivers.map((waiver) => waiver.formId))
+    : [];
+
+  /** Resolves true when the signup went through. */
+  const confirmInternalSignup = useCallback(async (waiverSignatures?: AppEventWaiverSignature[]): Promise<boolean> => {
     if (!backendClient || !selectedEvent) {
-      return;
+      return false;
     }
     setSignupBusy(true);
     try {
       const result = await backendClient.signUpForVolunteerEvent(selectedEvent.id, {
         volunteerListOptIn: signupOptIn,
+        waiverSignatures,
       });
       // A verified account email joins the list immediately, so push the new
       // state up rather than leaving the account stale until the next profile
@@ -778,12 +810,19 @@ export function VolunteerScreen({
           typeof result.spotsRemaining === "number" ? result.spotsRemaining : selectedEvent.spotsRemaining,
         signupCount:
           typeof selectedEvent.signupCount === "number" ? selectedEvent.signupCount + 1 : selectedEvent.signupCount,
-        viewer: { signedUp: true, signupId: result.signupId, redeemed: selectedEvent.viewer?.redeemed === true },
+        viewer: {
+          signedUp: true,
+          signupId: result.signupId,
+          redeemed: selectedEvent.viewer?.redeemed === true,
+          waiversOutstanding: [],
+        },
       };
       applyEventUpdate(next);
       setSelectedEvent(next);
       setSignupSheetOpen(false);
+      setWaiverModalOpen(false);
       onToast?.(signupSuccessMessage(result), "success");
+      return true;
     } catch (error) {
       if (error instanceof AppVolunteerSignupError && error.reason === "already_signed_up") {
         // Treat as success: the server and the client just disagreed about state.
@@ -794,7 +833,17 @@ export function VolunteerScreen({
         applyEventUpdate(next);
         setSelectedEvent(next);
         setSignupSheetOpen(false);
+        setWaiverModalOpen(false);
         onToast?.(error.message, "info");
+      } else if (
+        error instanceof AppVolunteerSignupError &&
+        (error.reason === "waivers_required" || error.reason === "waiver_updated" || error.reason === "waiver_invalid")
+      ) {
+        // Our copy of the event didn't know about a waiver, or its wording
+        // changed: (re)open the waiver sheet, which loads what is current.
+        setSignupSheetOpen(false);
+        setWaiverModalOpen(true);
+        onToast?.(error.message, "error");
       } else {
         onToast?.((error as Error)?.message || t("volunteer.unableToSignYouUp"), "error");
         // A "full" rejection means our copy of the event is stale.
@@ -803,6 +852,7 @@ export function VolunteerScreen({
     } finally {
       setSignupBusy(false);
     }
+    return false;
   }, [
     applyEventUpdate,
     backendClient,
@@ -813,6 +863,31 @@ export function VolunteerScreen({
     signupOptIn,
     volunteerListOptIn,
   ]);
+
+  /** Signs waivers for an existing signup. Resolves true when they were recorded. */
+  const signOutstandingWaivers = useCallback(
+    async (signatures: AppEventWaiverSignature[]): Promise<boolean> => {
+      if (!backendClient || !selectedEvent) {
+        return false;
+      }
+      try {
+        await backendClient.signVolunteerEventWaivers(selectedEvent.id, signatures);
+        const next: AppVolunteerEvent = {
+          ...selectedEvent,
+          viewer: selectedEvent.viewer ? { ...selectedEvent.viewer, waiversOutstanding: [] } : selectedEvent.viewer,
+        };
+        applyEventUpdate(next);
+        setSelectedEvent(next);
+        setWaiverModalOpen(false);
+        onToast?.(t("waivers.signedThanks"), "success");
+        return true;
+      } catch (error) {
+        onToast?.((error as Error)?.message || t("volunteer.unableToSignYouUp"), "error");
+        return false;
+      }
+    },
+    [applyEventUpdate, backendClient, onToast, selectedEvent],
+  );
 
   const cancelSignup = useCallback(async () => {
     if (!backendClient || !selectedEvent) {
@@ -894,9 +969,40 @@ export function VolunteerScreen({
         signupSheetOpen={signupSheetOpen}
         signupOptIn={signupOptIn}
         onSignupOptInChange={setSignupOptIn}
-        onConfirmSignup={confirmInternalSignup}
+        waiverCount={outstandingWaivers.length}
+        onSignOutstandingWaivers={() => {
+          haptics();
+          setWaiverMode("signed-up");
+          setWaiverModalOpen(true);
+        }}
+        onConfirmSignup={() => {
+          if (outstandingWaivers.length > 0) {
+            setSignupSheetOpen(false);
+            setWaiverMode("signup");
+            setWaiverModalOpen(true);
+            return;
+          }
+          void confirmInternalSignup();
+        }}
         onCloseSignupSheet={() => setSignupSheetOpen(false)}
       />
+      {selectedEvent ? (
+        <EventWaiverModal
+          visible={waiverModalOpen}
+          eventTitle={selectedEvent.title}
+          defaultSignerName={signerName}
+          loadWaivers={async () => {
+            if (!backendClient) throw new Error("offline");
+            const waivers = await backendClient.getVolunteerEventWaivers(selectedEvent.id);
+            return waivers.filter((waiver) => !waiver.alreadySigned);
+          }}
+          alreadySignedUp={waiverMode === "signed-up"}
+          onSubmit={(signatures) =>
+            waiverMode === "signed-up" ? signOutstandingWaivers(signatures) : confirmInternalSignup(signatures)
+          }
+          onClose={() => setWaiverModalOpen(false)}
+        />
+      ) : null}
     </Animated.View>
   ) : null;
 
@@ -1371,12 +1477,14 @@ function EventDetail({
   onOpenSignupSheet,
   onOpenOrganizer,
   onCancelSignup,
+  onSignOutstandingWaivers,
   signupSheetOpen,
   signupOptIn,
   alreadyOnVolunteerList,
   onSignupOptInChange,
   onConfirmSignup,
   onCloseSignupSheet,
+  waiverCount = 0,
 }: {
   styles: StyleSet;
   palette: Palette;
@@ -1398,12 +1506,16 @@ function EventDetail({
   onOpenSignupSheet: () => void;
   onOpenOrganizer: (event: AppVolunteerEvent) => void;
   onCancelSignup: () => void;
+  /** Opens the waiver sheet for someone already signed up who owes a waiver. */
+  onSignOutstandingWaivers?: () => void;
   signupSheetOpen: boolean;
   signupOptIn: boolean;
   alreadyOnVolunteerList: boolean;
   onSignupOptInChange: (value: boolean) => void;
   onConfirmSignup: () => void;
   onCloseSignupSheet: () => void;
+  /** Waivers still to sign; the confirm button then leads to them. */
+  waiverCount?: number;
 }) {
   // The carousel now sits inside the detail card, so it has to clear the card's
   // own padding as well as the page gutters or it overflows its container.
@@ -1558,6 +1670,29 @@ function EventDetail({
                 </View>
               ) : null}
 
+              {/* Signed up already, but the event has since added (or changed) a waiver. */}
+              {signedUp &&
+              event.status !== "cancelled" &&
+              event.status !== "ended" &&
+              (event.viewer?.waiversOutstanding?.length ?? 0) > 0 ? (
+                <View style={styles.waiverOwedBanner}>
+                  <View style={styles.waiverOwedRow}>
+                    <Ionicons name="document-text-outline" size={16} color={palette.warning} />
+                    <Text style={styles.waiverOwedText}>
+                      {t("waivers.nowAsksYouToSign", {
+                        titles: (event.waivers ?? [])
+                          .filter((waiver) => event.viewer?.waiversOutstanding?.includes(waiver.formId))
+                          .map((waiver) => waiver.title)
+                          .join(", "),
+                      })}
+                    </Text>
+                  </View>
+                  <Pressable style={styles.waiverOwedButton} onPress={onSignOutstandingWaivers}>
+                    <Text style={styles.waiverOwedButtonText}>{t("waivers.signNow")}</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+
               {event.recurrence ? (
                 <View style={styles.detailLine}>
                   <Ionicons name="repeat" size={15} color={palette.textMuted} />
@@ -1694,13 +1829,27 @@ function EventDetail({
               />
             </View>
 
+            {waiverCount > 0 ? (
+              <Text style={styles.sheetBody}>
+                {waiverCount > 1 ? t("waivers.eventNeedsWaivers", { count: waiverCount }) : t("waivers.eventNeedsWaiver")}
+              </Text>
+            ) : null}
+
             <Pressable
               style={[styles.primaryButton, signupBusy ? styles.buttonDisabled : undefined]}
               disabled={signupBusy}
               onPress={onConfirmSignup}
             >
               {signupBusy ? <ThemedActivityIndicator size="small" color={palette.white} /> : null}
-              <Text style={styles.primaryButtonText}>{signupBusy ? t("volunteer.signingUp") : t("volunteer.confirmSignUp")}</Text>
+              <Text style={styles.primaryButtonText}>
+                {signupBusy
+                  ? t("volunteer.signingUp")
+                  : waiverCount > 1
+                    ? t("waivers.continueToWaivers")
+                    : waiverCount === 1
+                      ? t("waivers.continueToWaiver")
+                      : t("volunteer.confirmSignUp")}
+              </Text>
             </Pressable>
           </Pressable>
         </Pressable>
@@ -2240,6 +2389,36 @@ function createStyles(palette: Palette, shadows: ReturnType<typeof getShadows>, 
       paddingVertical: 8,
       borderRadius: radii.sm,
       backgroundColor: isDark ? "rgba(78, 195, 140, 0.14)" : "rgba(19, 115, 51, 0.08)",
+    },
+    waiverOwedBanner: {
+      gap: spacing.sm,
+      padding: spacing.sm,
+      borderRadius: radii.sm,
+      backgroundColor: isDark ? "rgba(245, 166, 35, 0.14)" : "rgba(196, 120, 0, 0.08)",
+    },
+    waiverOwedRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 6,
+    },
+    waiverOwedText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: "600",
+      color: palette.text,
+      lineHeight: 18,
+    },
+    waiverOwedButton: {
+      alignSelf: "flex-start",
+      backgroundColor: palette.primary,
+      borderRadius: radii.pill,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 8,
+    },
+    waiverOwedButtonText: {
+      color: palette.white,
+      fontSize: 13,
+      fontWeight: "700",
     },
     signedUpBannerText: {
       flex: 1,
