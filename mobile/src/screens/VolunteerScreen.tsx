@@ -67,6 +67,8 @@ type Props = {
   /** Deep link target: opens straight into an event detail when it changes. */
   requestedEventId?: string | null;
   requestedEventNonce?: number;
+  /** With requestedEventId: go straight to signing the waivers it now asks for. */
+  requestedSignWaivers?: boolean;
   /** The account's current volunteer-list state; undefined until the backend says. */
   volunteerListOptIn?: boolean;
   onVolunteerListOptInChange?: (optedIn: boolean) => void;
@@ -254,6 +256,7 @@ export function VolunteerScreen({
   hapticsEnabled,
   requestedEventId,
   requestedEventNonce,
+  requestedSignWaivers = false,
   volunteerListOptIn,
   onVolunteerListOptInChange,
   onToast,
@@ -531,6 +534,7 @@ export function VolunteerScreen({
         }
         setSelectedEvent(full);
         applyEventUpdate(full);
+        return full;
       } catch (error) {
         if (detailRequestRef.current !== requestId) {
           return;
@@ -571,7 +575,18 @@ export function VolunteerScreen({
     if (!requestedEventId) {
       return;
     }
-    void openEvent({ id: requestedEventId });
+    void openEvent({ id: requestedEventId }).then((full) => {
+      // From a "Sign the waiver" notification: straight to the signing sheet,
+      // if there is still something to sign (it may have been signed since).
+      if (
+        requestedSignWaivers &&
+        full?.viewer?.signedUp &&
+        (full.viewer.waiversOutstanding?.length ?? 0) > 0
+      ) {
+        setWaiverMode("signed-up");
+        setWaiverModalOpen(true);
+      }
+    });
     // openEvent is intentionally omitted: the nonce is the trigger, not identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedEventId, requestedEventNonce]);
