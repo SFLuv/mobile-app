@@ -123,7 +123,8 @@ export function EventWaiverModal({
         esignConsent: esign,
       });
     }
-    if (!esign) return setError(t("waivers.agreeToSignElectronically"));
+    // Nothing left to sign (it was all signed elsewhere since this opened): sign up as-is.
+    if (waivers.length > 0 && !esign) return setError(t("waivers.agreeToSignElectronically"));
 
     setError("");
     setBusy(true);
@@ -233,7 +234,13 @@ export function EventWaiverModal({
           </View>
         ) : (
           <ScrollView contentContainerStyle={styles.scroll} scrollEnabled={!drawing} keyboardShouldPersistTaps="handled">
-            <Text style={styles.body}>{t("waivers.intro", { title: eventTitle })}</Text>
+            <Text style={styles.body}>
+              {waivers.length === 0
+                ? t("waivers.nothingLeftToSign")
+                : waivers.length > 1
+                  ? t("waivers.introPlural", { title: eventTitle })
+                  : t("waivers.intro", { title: eventTitle })}
+            </Text>
 
             <Text style={styles.fieldLabel}>{t("waivers.yourFullName")}</Text>
             <TextInput
@@ -294,12 +301,14 @@ export function EventWaiverModal({
               );
             })}
 
-            <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>
-                {waivers.length > 1 ? t("waivers.esignAgreementPlural") : t("waivers.esignAgreement")}
-              </Text>
-              <Switch value={esign} onValueChange={setEsign} trackColor={{ false: palette.border, true: palette.primary }} />
-            </View>
+            {waivers.length > 0 ? (
+              <View style={styles.switchRow}>
+                <Text style={styles.switchLabel}>
+                  {waivers.length > 1 ? t("waivers.esignAgreementPlural") : t("waivers.esignAgreement")}
+                </Text>
+                <Switch value={esign} onValueChange={setEsign} trackColor={{ false: palette.border, true: palette.primary }} />
+              </View>
+            ) : null}
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
 

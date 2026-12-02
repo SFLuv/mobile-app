@@ -1792,7 +1792,7 @@
     "close": "Close",
     "couldNotLoad": "We couldn't load the waiver for this event.",
     "tryAgain": "Try again",
-    "intro": "{{title}} asks volunteers to sign before signing up. Please read it carefully.",
+    "intro": "{{title}} asks volunteers to sign this before signing up. Please read it carefully.",
     "yourFullName": "Your full name",
     "participantIsUnder18": "The participant is under 18. A parent or legal guardian must also sign.",
     "yourSignature": "Your signature",
@@ -1816,6 +1816,9 @@
     "agreeToSignElectronically": "Please confirm that you agree to sign electronically.",
     "continueToWaiver": "Continue to waiver",
     "continueToWaivers": "Continue to waivers",
-    "eventNeedsWaiver": "This event asks you to sign a waiver as part of signing up."
+    "eventNeedsWaiver": "This event asks you to sign a waiver as part of signing up.",
+    "introPlural": "{{title}} asks volunteers to sign these before signing up. Please read each one carefully.",
+    "eventNeedsWaivers": "This event asks you to sign {{count}} waivers as part of signing up.",
+    "nothingLeftToSign": "You've already signed everything this event needs."
   }
 }

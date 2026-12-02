@@ -1751,7 +1751,11 @@ function EventDetail({
               />
             </View>
 
-            {waiverCount > 0 ? <Text style={styles.sheetBody}>{t("waivers.eventNeedsWaiver")}</Text> : null}
+            {waiverCount > 0 ? (
+              <Text style={styles.sheetBody}>
+                {waiverCount > 1 ? t("waivers.eventNeedsWaivers", { count: waiverCount }) : t("waivers.eventNeedsWaiver")}
+              </Text>
+            ) : null}
 
             <Pressable
               style={[styles.primaryButton, signupBusy ? styles.buttonDisabled : undefined]}
