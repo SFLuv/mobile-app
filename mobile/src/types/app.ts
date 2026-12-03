@@ -1144,3 +1144,41 @@ export interface AppW9Status {
  * being paid; the last two arrive after it has stopped.
  */
 export type AppW9Tier = "notice_400" | "warning_500" | "escrow_600" | "blocked";
+
+// Event surveys: the third scan of an event's QR code. See the app repo's
+// docs/features/event-surveys.md.
+export type AppSurveyQuestionKind = "rating" | "choice" | "text";
+
+export interface AppEventSurveyQuestion {
+  id: string;
+  kind: AppSurveyQuestionKind;
+  prompt: string;
+  options: string[];
+  required: boolean;
+}
+
+export type AppSurveyPayoutState = "none" | "pending" | "paid" | "escrowed" | "blocked" | "failed";
+
+export interface AppEventSurvey {
+  eventId: string;
+  eventTitle: string;
+  intro: string;
+  questions: AppEventSurveyQuestion[];
+  bonusSfluv: number;
+  closesAt: number;
+  status: "open" | "answered" | "closed";
+  payoutState?: AppSurveyPayoutState;
+}
+
+export interface AppEventSurveyAnswer {
+  questionId: string;
+  rating?: number;
+  choice?: string;
+  text?: string;
+}
+
+export interface AppEventSurveyResult {
+  payoutState: AppSurveyPayoutState;
+  bonusSfluv: number;
+  message: string;
+}
