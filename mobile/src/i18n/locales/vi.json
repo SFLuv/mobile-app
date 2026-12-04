@@ -1770,6 +1770,8 @@
     "takeSurvey": "Làm khảo sát",
     "takeSurveyBonus": "Làm khảo sát (+{{amount}} SFLUV)",
     "offer": "Hãy cho chúng tôi biết trải nghiệm của bạn. Chỉ mất một phút.",
-    "offerBonus": "Hãy cho chúng tôi biết trải nghiệm của bạn và nhận thêm {{amount}} SFLUV. Chỉ mất một phút."
+    "offerBonus": "Hãy cho chúng tôi biết trải nghiệm của bạn và nhận thêm {{amount}} SFLUV. Chỉ mất một phút.",
+    "takingYouToWallet": "Đang chuyển đến ví của bạn…",
+    "goToWallet": "Đến ví của tôi"
   }
 }

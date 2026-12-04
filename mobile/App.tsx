@@ -8552,6 +8552,12 @@ function WalletAppShellContent({
           return result;
         }}
         onClose={() => setEventSurvey(null)}
+        onFinished={() => {
+          // After a paid bonus: show the wallet it landed in.
+          setEventSurvey(null);
+          setTab("wallet");
+          void refreshWalletSurface();
+        }}
       />
 
       <Modal

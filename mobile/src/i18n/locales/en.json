@@ -1848,6 +1848,8 @@
     "takeSurvey": "Take the survey",
     "takeSurveyBonus": "Take the survey (+{{amount}} SFLUV)",
     "offer": "Tell us how it went. It takes a minute.",
-    "offerBonus": "Tell us how it went and get {{amount}} more SFLUV. It takes a minute."
+    "offerBonus": "Tell us how it went and get {{amount}} more SFLUV. It takes a minute.",
+    "takingYouToWallet": "Taking you to your wallet…",
+    "goToWallet": "Go to my wallet"
   }
 }

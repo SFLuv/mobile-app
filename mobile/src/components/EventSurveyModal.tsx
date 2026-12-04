@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Text } from "./AppText";
@@ -29,11 +29,14 @@ export function EventSurveyModal({
   survey,
   onSubmit,
   onClose,
+  onFinished,
 }: {
   visible: boolean;
   survey: AppEventSurvey | null;
   onSubmit: (answers: AppEventSurveyAnswer[]) => Promise<AppEventSurveyResult>;
   onClose: () => void;
+  /** Leaves the survey for the wallet, after a bonus that is on its way. */
+  onFinished: () => void;
 }) {
   const { palette } = useAppTheme();
   const styles = useMemo(() => createStyles(palette), [palette]);
@@ -42,6 +45,9 @@ export function EventSurveyModal({
   const [answers, setAnswers] = useState<Record<string, AppEventSurveyAnswer>>({});
   const [error, setError] = useState("");
   const [result, setResult] = useState<AppEventSurveyResult | null>(null);
+  // Set only by a submit made just now, so reopening an answered survey
+  // doesn't jump straight to the wallet.
+  const [justSubmitted, setJustSubmitted] = useState(false);
 
   const send = useCallback(
     async (list: AppEventSurveyAnswer[]) => {
@@ -49,6 +55,7 @@ export function EventSurveyModal({
       setError("");
       try {
         setResult(await onSubmit(list));
+        setJustSubmitted(true);
         setPhase("done");
       } catch (e) {
         setError((e as Error)?.message || t("surveys.couldNotSend"));
@@ -68,6 +75,7 @@ export function EventSurveyModal({
     setAnswers({});
     setError("");
     setResult(null);
+    setJustSubmitted(false);
     if (survey.status === "answered") {
       if (survey.payoutState === "blocked" || survey.payoutState === "failed") {
         void send([]);
@@ -89,6 +97,21 @@ export function EventSurveyModal({
     setPhase("form");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, survey?.eventId, survey?.status]);
+
+  // A paid (or still confirming) bonus: show the "+N" for a moment, then go to
+  // the wallet so they see it arrive. A bonus held or refused for a W-9 stays
+  // on screen: its message says what to do next.
+  const bonusOnItsWay =
+    result?.payoutState === "paid" || result?.payoutState === "pending" || result?.payoutState === "none";
+  // A ref, not a dependency: the parent passes a new function on every
+  // render, which would keep restarting the timer.
+  const onFinishedRef = useRef(onFinished);
+  onFinishedRef.current = onFinished;
+  useEffect(() => {
+    if (!visible || phase !== "done" || !justSubmitted || !bonusOnItsWay) return;
+    const timer = setTimeout(() => onFinishedRef.current(), 2500);
+    return () => clearTimeout(timer);
+  }, [visible, phase, justSubmitted, bonusOnItsWay]);
 
   const setAnswer = (q: AppEventSurveyQuestion, patch: Partial<AppEventSurveyAnswer>) =>
     setAnswers((prev) => ({ ...prev, [q.id]: { ...prev[q.id], ...patch, questionId: q.id } }));
@@ -203,8 +226,9 @@ export function EventSurveyModal({
             />
             <Text style={styles.doneTitle}>{doneTitle}</Text>
             <Text style={styles.doneText}>{result.message}</Text>
-            <Pressable style={styles.primaryButton} onPress={onClose}>
-              <Text style={styles.primaryButtonText}>{t("surveys.done")}</Text>
+            {justSubmitted && bonusOnItsWay ? <Text style={styles.muted}>{t("surveys.takingYouToWallet")}</Text> : null}
+            <Pressable style={styles.primaryButton} onPress={onFinished}>
+              <Text style={styles.primaryButtonText}>{t("surveys.goToWallet")}</Text>
             </Pressable>
           </View>
         ) : (

@@ -1844,6 +1844,8 @@
     "takeSurvey": "Responder la encuesta",
     "takeSurveyBonus": "Responder la encuesta (+{{amount}} SFLUV)",
     "offer": "Cuéntanos cómo te fue. Toma un minuto.",
-    "offerBonus": "Cuéntanos cómo te fue y recibe {{amount}} SFLUV más. Toma un minuto."
+    "offerBonus": "Cuéntanos cómo te fue y recibe {{amount}} SFLUV más. Toma un minuto.",
+    "takingYouToWallet": "Te llevamos a tu billetera…",
+    "goToWallet": "Ir a mi billetera"
   }
 }

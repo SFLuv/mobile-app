@@ -1770,6 +1770,8 @@
     "takeSurvey": "填寫問卷",
     "takeSurveyBonus": "填寫問卷（+{{amount}} SFLUV）",
     "offer": "告訴我們你的感受，只需一分鐘。",
-    "offerBonus": "告訴我們你的感受，再獲得 {{amount}} SFLUV，只需一分鐘。"
+    "offerBonus": "告訴我們你的感受，再獲得 {{amount}} SFLUV，只需一分鐘。",
+    "takingYouToWallet": "正在前往你的錢包…",
+    "goToWallet": "前往我的錢包"
   }
 }
