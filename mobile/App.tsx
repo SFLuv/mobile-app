@@ -101,10 +101,13 @@ import {
 } from "./src/services/smartWallet";
 import { sweepAccessibleSFLUVToAdmin } from "./src/services/accountDeletion";
 import {
+  AlreadyRedeemedError,
   AppBackendAuthError,
   AppBackendClient,
   AppBackendPolicyRequiredError,
+  surveyNeedsAction,
 } from "./src/services/appBackend";
+import { EventSurveyModal } from "./src/components/EventSurveyModal";
 import {
   AppAccountDeletionPreview,
   AppAccountDeletionStatusResponse,
@@ -113,6 +116,7 @@ import {
   AppClientVersionPolicy,
   AppContact,
   AppCredentialRequest,
+  AppEventSurvey,
   AppGlobalCredentialType,
   AppImprover,
   AppImproverNotificationFeed,
@@ -277,6 +281,8 @@ type RedeemFlowState = {
   walletAddress?: string;
   /** When the redemption request went out, for the waiting copy. */
   startedAt?: number;
+  /** An open survey on the code's event, offered after a successful redeem. */
+  survey?: AppEventSurvey;
 };
 
 /**
@@ -2301,6 +2307,8 @@ function WalletAppShellContent({
   const [sendReturnTab, setSendReturnTab] = useState<Tab | null>(null);
   const [walletPaneBackSwipeEnabled, setWalletPaneBackSwipeEnabled] = useState(true);
   const [redeemFlow, setRedeemFlow] = useState<RedeemFlowState | null>(null);
+  // The event survey being taken: the third scan of a redeemed code.
+  const [eventSurvey, setEventSurvey] = useState<AppEventSurvey | null>(null);
   // Ticks while a redemption is in flight, so the waiting copy can move on.
   const [redeemClock, setRedeemClock] = useState(() => Date.now());
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -5441,11 +5449,36 @@ function WalletAppShellContent({
               }
             : current,
         );
+        // Offer the event's survey, if it has one, on the success screen.
+        if (backendClient) {
+          void backendClient
+            .getEventSurveyByCode(code)
+            .then((survey) => {
+              if (!survey || survey.status !== "open") return;
+              setRedeemFlow((current) =>
+                current && current.code === code && current.stage === "success" ? { ...current, survey } : current,
+              );
+            })
+            .catch(() => undefined);
+        }
         await refreshWalletSurface();
         await loadAppProfile();
       } catch (error) {
         if (cancelled) {
           return;
+        }
+        // The third scan: already redeemed for this event, and the event has a
+        // survey for this person. Open it instead of the error.
+        if (error instanceof AlreadyRedeemedError && backendClient) {
+          const survey = await backendClient.getEventSurveyByCode(code).catch(() => null);
+          if (cancelled) {
+            return;
+          }
+          if (survey && surveyNeedsAction(survey)) {
+            setRedeemFlow((current) => (current && current.code === code ? null : current));
+            setEventSurvey(survey);
+            return;
+          }
         }
         setRedeemFlow((current) =>
           current && current.code === code
@@ -8472,6 +8505,29 @@ function WalletAppShellContent({
                       )
                     : t("app.closeThisModalAndTry"))}
             </Text>
+            {redeemFlow?.stage === "success" && redeemFlow.survey ? (
+              <>
+                <Text style={styles.sendingText}>
+                  {redeemFlow.survey.bonusSfluv > 0
+                    ? t("surveys.offerBonus", { amount: redeemFlow.survey.bonusSfluv })
+                    : t("surveys.offer")}
+                </Text>
+                <Pressable
+                  style={styles.dismissButton}
+                  onPress={() => {
+                    const survey = redeemFlow.survey ?? null;
+                    setRedeemFlow(null);
+                    setEventSurvey(survey);
+                  }}
+                >
+                  <Text style={styles.dismissButtonText}>
+                    {redeemFlow.survey.bonusSfluv > 0
+                      ? t("surveys.takeSurveyBonus", { amount: redeemFlow.survey.bonusSfluv })
+                      : t("surveys.takeSurvey")}
+                  </Text>
+                </Pressable>
+              </>
+            ) : null}
             {redeemFlow?.stage === "success" || redeemFlow?.stage === "pending" || redeemFlow?.stage === "error" ? (
               <Pressable style={styles.dismissButton} onPress={() => setRedeemFlow(null)}>
                 <Text style={styles.dismissButtonText}>{t("app.close")}</Text>
@@ -8480,6 +8536,29 @@ function WalletAppShellContent({
           </View>
         </View>
       </Modal>
+
+      <EventSurveyModal
+        visible={Boolean(eventSurvey)}
+        survey={eventSurvey}
+        onSubmit={async (answers) => {
+          if (!backendClient || !eventSurvey) {
+            throw new Error(t("surveys.couldNotSend"));
+          }
+          const result = await backendClient.submitEventSurvey(eventSurvey.eventId, answers);
+          void refreshWalletSurface();
+          if (result.payoutState === "blocked" || result.payoutState === "escrowed") {
+            void refreshW9Status();
+          }
+          return result;
+        }}
+        onClose={() => setEventSurvey(null)}
+        onFinished={() => {
+          // After a paid bonus: show the wallet it landed in.
+          setEventSurvey(null);
+          setTab("wallet");
+          void refreshWalletSurface();
+        }}
+      />
 
       <Modal
         visible={showRecoveryFundsNotice}

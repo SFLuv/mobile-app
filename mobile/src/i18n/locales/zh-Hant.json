@@ -1748,5 +1748,30 @@
     "couldNotOpenBody": "請在瀏覽器中開啟 {{url}}。",
     "verifyingNotice": "正在驗證你的電子郵件…",
     "signInToJoin": "請登入以加入邀請你的組織。"
+  },
+  "surveys": {
+    "eventSurvey": "活動問卷",
+    "close": "關閉",
+    "optional": "（選填）",
+    "ratingPoor": "1 = 很差",
+    "ratingGreat": "5 = 很好",
+    "yourAnswer": "你的回答",
+    "answerToGet": "填寫即可獲得 {{amount}} SFLUV。",
+    "send": "送出",
+    "sendAndGet": "送出並獲得 {{amount}} SFLUV",
+    "sending": "正在送出你的回答…",
+    "questionNeedsAnswer": "第 {{number}} 題需要回答。",
+    "couldNotSend": "無法送出你的回答，請再試一次。",
+    "thankYou": "謝謝！",
+    "bonusPaidTitle": "+{{amount}} SFLUV",
+    "done": "完成",
+    "alreadyAnswered": "你已經填過這份問卷，謝謝你的意見！",
+    "closed": "這份問卷已經結束。",
+    "takeSurvey": "填寫問卷",
+    "takeSurveyBonus": "填寫問卷（+{{amount}} SFLUV）",
+    "offer": "告訴我們你的感受，只需一分鐘。",
+    "offerBonus": "告訴我們你的感受，再獲得 {{amount}} SFLUV，只需一分鐘。",
+    "takingYouToWallet": "正在前往你的錢包…",
+    "goToWallet": "前往我的錢包"
   }
 }

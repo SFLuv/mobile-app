@@ -1933,5 +1933,30 @@
     "couldNotOpenBody": "افتح {{url}} في متصفحك.",
     "verifyingNotice": "جارٍ التحقق من بريدك الإلكتروني…",
     "signInToJoin": "سجّل الدخول للانضمام إلى المؤسسة التي دعتك."
+  },
+  "surveys": {
+    "eventSurvey": "استبيان الفعالية",
+    "close": "إغلاق",
+    "optional": "(اختياري)",
+    "ratingPoor": "1 = سيئ",
+    "ratingGreat": "5 = ممتاز",
+    "yourAnswer": "إجابتك",
+    "answerToGet": "أجب واحصل على {{amount}} SFLUV.",
+    "send": "إرسال",
+    "sendAndGet": "أرسل واحصل على {{amount}} SFLUV",
+    "sending": "جارٍ إرسال إجاباتك…",
+    "questionNeedsAnswer": "السؤال {{number}} يحتاج إلى إجابة.",
+    "couldNotSend": "تعذّر إرسال إجاباتك. حاول مرة أخرى.",
+    "thankYou": "شكرًا لك!",
+    "bonusPaidTitle": "+{{amount}} SFLUV",
+    "done": "تم",
+    "alreadyAnswered": "لقد أجبت على هذا الاستبيان بالفعل. شكرًا على ملاحظاتك!",
+    "closed": "تم إغلاق هذا الاستبيان.",
+    "takeSurvey": "أجب على الاستبيان",
+    "takeSurveyBonus": "أجب على الاستبيان (+{{amount}} SFLUV)",
+    "offer": "أخبرنا كيف كانت تجربتك. يستغرق الأمر دقيقة.",
+    "offerBonus": "أخبرنا كيف كانت تجربتك واحصل على {{amount}} SFLUV إضافية. يستغرق الأمر دقيقة.",
+    "takingYouToWallet": "جارٍ نقلك إلى محفظتك…",
+    "goToWallet": "انتقل إلى محفظتي"
   }
 }

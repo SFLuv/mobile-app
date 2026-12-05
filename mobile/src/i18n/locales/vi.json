@@ -1748,5 +1748,30 @@
     "couldNotOpenBody": "Hãy mở {{url}} trong trình duyệt của bạn.",
     "verifyingNotice": "Đang xác minh email của bạn…",
     "signInToJoin": "Đăng nhập để tham gia tổ chức đã mời bạn."
+  },
+  "surveys": {
+    "eventSurvey": "Khảo sát sự kiện",
+    "close": "Đóng",
+    "optional": "(không bắt buộc)",
+    "ratingPoor": "1 = kém",
+    "ratingGreat": "5 = rất tốt",
+    "yourAnswer": "Câu trả lời của bạn",
+    "answerToGet": "Trả lời để nhận {{amount}} SFLUV.",
+    "send": "Gửi",
+    "sendAndGet": "Gửi và nhận {{amount}} SFLUV",
+    "sending": "Đang gửi câu trả lời…",
+    "questionNeedsAnswer": "Câu hỏi {{number}} cần được trả lời.",
+    "couldNotSend": "Không gửi được câu trả lời. Vui lòng thử lại.",
+    "thankYou": "Cảm ơn bạn!",
+    "bonusPaidTitle": "+{{amount}} SFLUV",
+    "done": "Xong",
+    "alreadyAnswered": "Bạn đã trả lời khảo sát này. Cảm ơn ý kiến của bạn!",
+    "closed": "Khảo sát này đã đóng.",
+    "takeSurvey": "Làm khảo sát",
+    "takeSurveyBonus": "Làm khảo sát (+{{amount}} SFLUV)",
+    "offer": "Hãy cho chúng tôi biết trải nghiệm của bạn. Chỉ mất một phút.",
+    "offerBonus": "Hãy cho chúng tôi biết trải nghiệm của bạn và nhận thêm {{amount}} SFLUV. Chỉ mất một phút.",
+    "takingYouToWallet": "Đang chuyển đến ví của bạn…",
+    "goToWallet": "Đến ví của tôi"
   }
 }

@@ -56,6 +56,10 @@ import {
   AppVolunteerSignupInput,
   AppVolunteerSignupResult,
   AppEventWaiver,
+  AppEventSurvey,
+  AppEventSurveyAnswer,
+  AppEventSurveyQuestion,
+  AppEventSurveyResult,
   AppEventWaiverSignature,
   AppVolunteerViewerState,
   AppWallet,
@@ -3700,6 +3704,58 @@ export class AppBackendClient {
   }
 
   /**
+   * The event survey a signed-in person can take (or has taken) for this QR
+   * code's event: the "third scan". Null when there is none for them.
+   */
+  async getEventSurveyByCode(code: string): Promise<AppEventSurvey | null> {
+    const response = await this.authFetch(`/event-surveys/by-code/${encodeURIComponent(code)}`);
+    if (!response.ok) {
+      return null;
+    }
+    return mapEventSurvey(await response.json());
+  }
+
+  async getEventSurvey(eventId: string): Promise<AppEventSurvey | null> {
+    const response = await this.authFetch(`/event-surveys/${encodeURIComponent(eventId)}`);
+    if (response.status === 404) {
+      return null;
+    }
+    if (!response.ok) {
+      throw new Error("Unable to load the survey.");
+    }
+    return mapEventSurvey(await response.json());
+  }
+
+  /**
+   * Sends survey answers and pays the bonus. Sending again after answering
+   * only retries a bonus that was refused or failed; the answers stay.
+   */
+  async submitEventSurvey(eventId: string, answers: AppEventSurveyAnswer[]): Promise<AppEventSurveyResult> {
+    const response = await this.authFetch(`/event-surveys/${encodeURIComponent(eventId)}/responses`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        answers: answers.map((a) => ({
+          question_id: a.questionId,
+          rating: a.rating,
+          choice: a.choice,
+          text: a.text,
+        })),
+      }),
+    });
+    if (!response.ok) {
+      const text = (await response.text()).trim();
+      throw new Error(text ? text.charAt(0).toUpperCase() + text.slice(1) + (text.endsWith(".") ? "" : ".") : "Unable to send your answers.");
+    }
+    const body = (await response.json()) as { payout_state?: string; bonus_sfluv?: number; message?: string };
+    return {
+      payoutState: (asString(body.payout_state) || "none") as AppEventSurveyResult["payoutState"],
+      bonusSfluv: asNumber(body.bonus_sfluv) ?? 0,
+      message: asString(body.message),
+    };
+  }
+
+  /**
    * Redeems a reward QR.
    *
    * A reward can now come back held rather than sent: past the annual reporting
@@ -3789,9 +3845,9 @@ export class AppBackendClient {
       case "code expired":
         throw new Error("This perk has expired.");
       case "code redeemed":
-        throw new Error("This QR code has already been redeemed.");
+        throw new AlreadyRedeemedError("This QR code has already been redeemed.");
       case "user redeemed":
-        throw new Error("You have already redeemed this perk.");
+        throw new AlreadyRedeemedError("You have already redeemed this perk.");
       default:
         throw new Error("Unable to redeem this QR code right now.");
     }
@@ -5034,4 +5090,51 @@ export class AppBackendClient {
   reportContent(input: { target_type: "post" | "message" | "user"; target_id: string; reason: ReportReason; details?: string }): Promise<void> {
     return this.bulletinRequest("/reports", this.jsonInit("POST", input), "Unable to send the report");
   }
+}
+
+/**
+ * The code (or this person's reward for its event) was already redeemed. The
+ * caller checks whether the event has a survey for them before showing it.
+ */
+export class AlreadyRedeemedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AlreadyRedeemedError";
+  }
+}
+
+function mapEventSurvey(raw: unknown): AppEventSurvey | null {
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
+  const body = raw as Record<string, unknown>;
+  const questions = Array.isArray(body.questions) ? body.questions : [];
+  return {
+    eventId: asString(body.event_id),
+    eventTitle: asString(body.event_title),
+    intro: asString(body.intro),
+    bonusSfluv: asNumber(body.bonus_sfluv) ?? 0,
+    closesAt: asNumber(body.closes_at) ?? 0,
+    status: (asString(body.status) || "open") as AppEventSurvey["status"],
+    payoutState: (asString(body.payout_state) || undefined) as AppEventSurvey["payoutState"],
+    questions: questions
+      .filter((q): q is Record<string, unknown> => Boolean(q) && typeof q === "object")
+      .map(
+        (q): AppEventSurveyQuestion => ({
+          id: asString(q.id),
+          kind: (asString(q.kind) || "text") as AppEventSurveyQuestion["kind"],
+          prompt: asString(q.prompt),
+          options: Array.isArray(q.options) ? q.options.map((o) => asString(o)).filter(Boolean) : [],
+          required: q.required === true,
+        }),
+      ),
+  };
+}
+
+/** Whether a survey still has something for this person: answering, or claiming a refused bonus. */
+export function surveyNeedsAction(survey: AppEventSurvey): boolean {
+  return (
+    survey.status === "open" ||
+    (survey.status === "answered" && (survey.payoutState === "blocked" || survey.payoutState === "failed"))
+  );
 }
