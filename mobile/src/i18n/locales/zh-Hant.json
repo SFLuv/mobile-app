@@ -1754,7 +1754,7 @@
     "close": "關閉",
     "optional": "（選填）",
     "ratingPoor": "1 = 很差",
-    "ratingGreat": "5 = 很好",
+    "ratingGreat": "{{max}} = 很好",
     "yourAnswer": "你的回答",
     "answerToGet": "填寫即可獲得 {{amount}} SFLUV。",
     "send": "送出",

@@ -1832,7 +1832,7 @@
     "close": "Close",
     "optional": "(optional)",
     "ratingPoor": "1 = poor",
-    "ratingGreat": "5 = great",
+    "ratingGreat": "{{max}} = great",
     "yourAnswer": "Your answer",
     "answerToGet": "Answer to get {{amount}} SFLUV.",
     "send": "Send",

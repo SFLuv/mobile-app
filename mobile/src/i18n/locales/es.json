@@ -1828,7 +1828,7 @@
     "close": "Cerrar",
     "optional": "(opcional)",
     "ratingPoor": "1 = malo",
-    "ratingGreat": "5 = excelente",
+    "ratingGreat": "{{max}} = excelente",
     "yourAnswer": "Tu respuesta",
     "answerToGet": "Responde y recibe {{amount}} SFLUV.",
     "send": "Enviar",

@@ -1939,7 +1939,7 @@
     "close": "إغلاق",
     "optional": "(اختياري)",
     "ratingPoor": "1 = سيئ",
-    "ratingGreat": "5 = ممتاز",
+    "ratingGreat": "{{max}} = ممتاز",
     "yourAnswer": "إجابتك",
     "answerToGet": "أجب واحصل على {{amount}} SFLUV.",
     "send": "إرسال",

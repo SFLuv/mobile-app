@@ -1154,6 +1154,8 @@ export interface AppEventSurveyQuestion {
   kind: AppSurveyQuestionKind;
   prompt: string;
   options: string[];
+  /** A rating question's top score: the scale runs 1 to this (5 when the server sends none). */
+  scaleMax: number;
   required: boolean;
 }
 
