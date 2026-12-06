@@ -138,7 +138,7 @@ export function EventSurveyModal({
       {q.kind === "rating" ? (
         <View>
           <View style={styles.ratingRow}>
-            {[1, 2, 3, 4, 5].map((n) => {
+            {Array.from({ length: q.scaleMax }, (_, i) => i + 1).map((n) => {
               const on = answers[q.id]?.rating === n;
               return (
                 <Pressable
@@ -155,7 +155,7 @@ export function EventSurveyModal({
           </View>
           <View style={styles.ratingLegend}>
             <Text style={styles.muted}>{t("surveys.ratingPoor")}</Text>
-            <Text style={styles.muted}>{t("surveys.ratingGreat")}</Text>
+            <Text style={styles.muted}>{t("surveys.ratingGreat", { max: q.scaleMax })}</Text>
           </View>
         </View>
       ) : q.kind === "choice" ? (

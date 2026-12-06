@@ -5125,6 +5125,10 @@ function mapEventSurvey(raw: unknown): AppEventSurvey | null {
           kind: (asString(q.kind) || "text") as AppEventSurveyQuestion["kind"],
           prompt: asString(q.prompt),
           options: Array.isArray(q.options) ? q.options.map((o) => asString(o)).filter(Boolean) : [],
+          scaleMax:
+            typeof q.scale_max === "number" && Number.isInteger(q.scale_max) && q.scale_max >= 2 && q.scale_max <= 10
+              ? q.scale_max
+              : 5,
           required: q.required === true,
         }),
       ),

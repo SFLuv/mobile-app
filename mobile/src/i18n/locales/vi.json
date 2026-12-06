@@ -1754,7 +1754,7 @@
     "close": "Đóng",
     "optional": "(không bắt buộc)",
     "ratingPoor": "1 = kém",
-    "ratingGreat": "5 = rất tốt",
+    "ratingGreat": "{{max}} = rất tốt",
     "yourAnswer": "Câu trả lời của bạn",
     "answerToGet": "Trả lời để nhận {{amount}} SFLUV.",
     "send": "Gửi",
