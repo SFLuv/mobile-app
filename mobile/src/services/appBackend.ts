@@ -718,7 +718,13 @@ export class AppVolunteerSignupError extends Error {
   }
 }
 
-function volunteerSignupMessage(reason?: string): string {
+/**
+ * What to tell someone whose sign-up was refused. A reason this app doesn't
+ * know falls back to the server's own message, so a backend that is newer than
+ * the bundle still explains itself instead of "please try again" (Dec 6: an old
+ * bundle hid "sign the waiver" this way, and people retried 13 times).
+ */
+function volunteerSignupMessage(reason?: string, serverMessage?: string): string {
   switch (reason) {
     case "full":
       return "This event just filled up. Check back in case a spot opens.";
@@ -739,7 +745,7 @@ function volunteerSignupMessage(reason?: string): string {
     case "waiver_updated":
       return "A waiver for this event was just updated. Please review it and sign again.";
     default:
-      return "Unable to sign you up right now. Please try again.";
+      return serverMessage?.trim() || "Unable to sign you up right now. Please try again.";
   }
 }
 
@@ -3383,7 +3389,7 @@ export class AppBackendClient {
       } catch {
         reason = undefined;
       }
-      const text = reason === "waiver_invalid" && message ? message : volunteerSignupMessage(reason);
+      const text = reason === "waiver_invalid" && message ? message : volunteerSignupMessage(reason, message);
       throw new AppVolunteerSignupError(text, reason, response.status);
     }
     return readOptionalNumber(readRecord(await response.json()).signed) ?? 0;
@@ -3428,7 +3434,7 @@ export class AppBackendClient {
         reason = undefined;
       }
       // The server names exactly what was wrong with a signature.
-      const text = reason === "waiver_invalid" && message ? message : volunteerSignupMessage(reason);
+      const text = reason === "waiver_invalid" && message ? message : volunteerSignupMessage(reason, message);
       throw new AppVolunteerSignupError(text, reason, response.status);
     }
 
