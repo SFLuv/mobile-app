@@ -703,7 +703,7 @@
     "allOrganizers": "Todos los organizadores",
     "searchEvents": "Buscar eventos",
     "searchEventsOrOrganizers": "Buscar eventos u organizadores",
-    "showFull": "Mostrar llenos",
+    "openSpotsOnly": "Solo con lugares libres",
     "loadingEvents": "Cargando eventos",
     "couldNotLoadEvents": "No se pudieron cargar los eventos",
     "tryAgain": "Intentar de nuevo",

@@ -681,7 +681,7 @@
     "allOrganizers": "所有主辦單位",
     "searchEvents": "搜尋活動",
     "searchEventsOrOrganizers": "搜尋活動或主辦單位",
-    "showFull": "顯示已滿活動",
+    "openSpotsOnly": "僅顯示尚有名額",
     "loadingEvents": "正在載入活動",
     "couldNotLoadEvents": "無法載入活動",
     "tryAgain": "再試一次",

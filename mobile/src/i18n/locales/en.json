@@ -692,7 +692,7 @@
     "allOrganizers": "All organizers",
     "searchEvents": "Search events",
     "searchEventsOrOrganizers": "Search events or organizers",
-    "showFull": "Show full",
+    "openSpotsOnly": "Open spots only",
     "loadingEvents": "Loading events",
     "couldNotLoadEvents": "Could not load events",
     "tryAgain": "Try again",
