@@ -33,6 +33,14 @@ let reloadColors = { background: "#fef4ee", spinner: "#eb6c6c" };
 export function setReloadScreenColors(colors: { background: string; spinner: string }): void {
   reloadColors = colors;
 }
+/** The restart screen's look, shared with the OTA restart (useOtaUpdates). */
+export function reloadScreenOptions() {
+  return {
+    backgroundColor: reloadColors.background,
+    spinner: { color: reloadColors.spinner, size: "small" as const },
+    fade: true,
+  };
+}
 const switchingListeners = new Set<(value: boolean) => void>();
 function setSwitching(value: boolean): void {
   if (switching === value) {
@@ -137,13 +145,7 @@ export function ensureDirection(rtl: boolean, languages?: { from: string; to: st
       return; // Can't record the attempt, so don't risk a loop.
     }
     setTimeout(() => {
-      void Updates.reloadAsync({
-        reloadScreenOptions: {
-          backgroundColor: reloadColors.background,
-          spinner: { color: reloadColors.spinner, size: "small" },
-          fade: true,
-        },
-      }).catch(() => {
+      void Updates.reloadAsync({ reloadScreenOptions: reloadScreenOptions() }).catch(() => {
         DevSettings.reload();
       });
     }, 700);

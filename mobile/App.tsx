@@ -8,6 +8,7 @@ import {
   useDirectionSwitching,
 } from "./src/i18n/direction";
 import { loadReturnPoint, peekReturnPoint } from "./src/i18n/returnPoint";
+import { useOtaUpdates } from "./src/hooks/useOtaUpdates";
 import { useTranslation } from "react-i18next";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -10615,6 +10616,8 @@ function DirectionSwitchCover() {
 }
 
 function App() {
+  // Applies over-the-air updates on resume, not only at a cold start.
+  useOtaUpdates();
   const [preferences, setPreferences, preferencesLoaded] = useStoredPreferences();
   const appLanguage = useAppLanguage();
   // The push's Reply / Open chat labels are the system's, set when the actions
