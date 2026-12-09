@@ -681,7 +681,7 @@
     "allOrganizers": "Tất cả nhà tổ chức",
     "searchEvents": "Tìm sự kiện",
     "searchEventsOrOrganizers": "Tìm sự kiện hoặc nhà tổ chức",
-    "showFull": "Hiện sự kiện đã đủ chỗ",
+    "openSpotsOnly": "Chỉ sự kiện còn chỗ",
     "loadingEvents": "Đang tải sự kiện",
     "couldNotLoadEvents": "Không thể tải sự kiện",
     "tryAgain": "Thử lại",

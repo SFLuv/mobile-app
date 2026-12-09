@@ -736,7 +736,7 @@
     "allOrganizers": "كل المنظمين",
     "searchEvents": "ابحث في الفعاليات",
     "searchEventsOrOrganizers": "ابحث في الفعاليات أو المنظمين",
-    "showFull": "إظهار المكتملة",
+    "openSpotsOnly": "الأماكن المتاحة فقط",
     "loadingEvents": "جارٍ تحميل الفعاليات",
     "couldNotLoadEvents": "تعذّر تحميل الفعاليات",
     "tryAgain": "حاول مرة أخرى",

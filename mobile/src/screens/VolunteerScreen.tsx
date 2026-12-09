@@ -271,9 +271,9 @@ export function VolunteerScreen({
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [organizerFilter, setOrganizerFilter] = useState<string>(ORGANIZER_FILTER_ALL);
-  // Full events are hidden by default; ticking this brings them back. Stored as
-  // "show full" rather than "open spots" so the checked state is the additive one.
-  const [showFull, setShowFull] = useState(false);
+  // Full events show by default, as on the web app: the card and detail say
+  // "Full". Ticking this narrows Upcoming to events with a spot left.
+  const [openSpotsOnly, setOpenSpotsOnly] = useState(false);
   const [organizerPickerOpen, setOrganizerPickerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [filterContentHeight, setFilterContentHeight] = useState(0);
@@ -347,10 +347,13 @@ export function VolunteerScreen({
       search,
       organizer: organizerFilter === ORGANIZER_FILTER_ALL ? undefined : organizerFilter,
       when: (feed === "past" ? "past" : feed === "mine" ? "all" : "upcoming") as AppVolunteerEventWindow,
-      openSignups: showFull ? undefined : true,
+      // Only Upcoming can narrow to open sign-ups. The backend reads it as
+      // "somebody can still join", which no past event is, so sending it on
+      // Past returned nothing; Mine lists what you already joined.
+      openSignups: feed === "upcoming" && openSpotsOnly ? true : undefined,
       count: VOLUNTEER_EVENT_PAGE_SIZE,
     }),
-    [feed, organizerFilter, search, showFull],
+    [feed, organizerFilter, search, openSpotsOnly],
   );
 
   const fetchPage = useCallback(
@@ -1109,22 +1112,24 @@ export function VolunteerScreen({
               <Ionicons name="chevron-down" size={13} color={palette.textMuted} />
             </Pressable>
 
-            <Pressable
-              style={[styles.filterChip, showFull ? styles.filterChipActive : undefined]}
-              onPress={() => {
-                haptics();
-                setShowFull((current) => !current);
-              }}
-            >
-              <Ionicons
-                name={showFull ? "checkmark-circle" : "ellipse-outline"}
-                size={14}
-                color={showFull ? palette.primaryStrong : palette.textMuted}
-              />
-              <Text style={[styles.filterChipText, showFull ? styles.filterChipTextActive : undefined]}>
-                {t("volunteer.showFull")}
-              </Text>
-            </Pressable>
+            {feed === "upcoming" ? (
+              <Pressable
+                style={[styles.filterChip, openSpotsOnly ? styles.filterChipActive : undefined]}
+                onPress={() => {
+                  haptics();
+                  setOpenSpotsOnly((current) => !current);
+                }}
+              >
+                <Ionicons
+                  name={openSpotsOnly ? "checkmark-circle" : "ellipse-outline"}
+                  size={14}
+                  color={openSpotsOnly ? palette.primaryStrong : palette.textMuted}
+                />
+                <Text style={[styles.filterChipText, openSpotsOnly ? styles.filterChipTextActive : undefined]}>
+                  {t("volunteer.openSpotsOnly")}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
           </View>
         </Animated.View>
@@ -1523,7 +1528,9 @@ function EventDetail({
   const signedUp = event?.viewer?.signedUp === true;
   const closedLabel = event ? signupClosedLabel(event) : null;
   const remainingLabel = event ? remainingSpotsLabel(event) : null;
-  const isFull = remainingLabel === "Full";
+  // From the numbers rather than the label, which is translated.
+  const isFull =
+    typeof event?.spotsRemaining === "number" && typeof event?.maxParticipants === "number" && event.spotsRemaining <= 0;
 
   return (
     <>
