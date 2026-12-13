@@ -1830,6 +1830,7 @@
     "ratingPoor": "1 = malo",
     "ratingGreat": "{{max}} = excelente",
     "yourAnswer": "Tu respuesta",
+    "pickAll": "Elige todas las que correspondan.",
     "answerToGet": "Responde y recibe {{amount}} SFLUV.",
     "send": "Enviar",
     "sendAndGet": "Enviar y recibir {{amount}} SFLUV",

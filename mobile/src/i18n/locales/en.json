@@ -1834,6 +1834,7 @@
     "ratingPoor": "1 = poor",
     "ratingGreat": "{{max}} = great",
     "yourAnswer": "Your answer",
+    "pickAll": "Pick all that apply.",
     "answerToGet": "Answer to get {{amount}} SFLUV.",
     "send": "Send",
     "sendAndGet": "Send and get {{amount}} SFLUV",

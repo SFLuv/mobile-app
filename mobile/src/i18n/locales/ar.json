@@ -1941,6 +1941,7 @@
     "ratingPoor": "1 = سيئ",
     "ratingGreat": "{{max}} = ممتاز",
     "yourAnswer": "إجابتك",
+    "pickAll": "اختر كل ما ينطبق.",
     "answerToGet": "أجب واحصل على {{amount}} SFLUV.",
     "send": "إرسال",
     "sendAndGet": "أرسل واحصل على {{amount}} SFLUV",

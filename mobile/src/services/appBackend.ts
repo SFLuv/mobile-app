@@ -3745,6 +3745,7 @@ export class AppBackendClient {
           question_id: a.questionId,
           rating: a.rating,
           choice: a.choice,
+          choices: a.choices,
           text: a.text,
         })),
       }),
