@@ -1756,6 +1756,7 @@
     "ratingPoor": "1 = 很差",
     "ratingGreat": "{{max}} = 很好",
     "yourAnswer": "你的回答",
+    "pickAll": "可複選。",
     "answerToGet": "填寫即可獲得 {{amount}} SFLUV。",
     "send": "送出",
     "sendAndGet": "送出並獲得 {{amount}} SFLUV",

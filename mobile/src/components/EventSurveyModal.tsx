@@ -120,7 +120,7 @@ export function EventSurveyModal({
     if (!survey) return;
     for (const [i, q] of survey.questions.entries()) {
       const a = answers[q.id];
-      const answered = Boolean(a && (a.rating != null || a.choice || (a.text ?? "").trim()));
+      const answered = Boolean(a && (a.rating != null || a.choice || (a.choices?.length ?? 0) > 0 || (a.text ?? "").trim()));
       if (q.required && !answered) {
         setError(t("surveys.questionNeedsAnswer", { number: i + 1 }));
         return;
@@ -171,6 +171,27 @@ export function EventSurveyModal({
                 accessibilityState={{ selected: on }}
               >
                 <Ionicons name={on ? "radio-button-on" : "radio-button-off"} size={18} color={palette.primary} />
+                <Text style={styles.choiceText}>{option}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : q.kind === "multi" ? (
+        <View style={styles.choices}>
+          <Text style={styles.muted}>{t("surveys.pickAll")}</Text>
+          {q.options.map((option) => {
+            const picked = answers[q.id]?.choices ?? [];
+            const on = picked.includes(option);
+            return (
+              <Pressable
+                key={option}
+                style={[styles.choice, on ? styles.choiceOn : undefined]}
+                // Kept in the survey's option order, whatever order they're tapped in.
+                onPress={() => setAnswer(q, { choices: q.options.filter((o) => (o === option ? !on : picked.includes(o))) })}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
+              >
+                <Ionicons name={on ? "checkbox" : "square-outline"} size={18} color={palette.primary} />
                 <Text style={styles.choiceText}>{option}</Text>
               </Pressable>
             );

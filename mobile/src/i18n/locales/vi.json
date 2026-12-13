@@ -1756,6 +1756,7 @@
     "ratingPoor": "1 = kém",
     "ratingGreat": "{{max}} = rất tốt",
     "yourAnswer": "Câu trả lời của bạn",
+    "pickAll": "Chọn tất cả các mục phù hợp.",
     "answerToGet": "Trả lời để nhận {{amount}} SFLUV.",
     "send": "Gửi",
     "sendAndGet": "Gửi và nhận {{amount}} SFLUV",

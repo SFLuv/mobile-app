@@ -1147,7 +1147,8 @@ export type AppW9Tier = "notice_400" | "warning_500" | "escrow_600" | "blocked";
 
 // Event surveys: the third scan of an event's QR code. See the app repo's
 // docs/features/event-surveys.md.
-export type AppSurveyQuestionKind = "rating" | "choice" | "text";
+/** multi = "pick all that apply": any number of options. */
+export type AppSurveyQuestionKind = "rating" | "choice" | "multi" | "text";
 
 export interface AppEventSurveyQuestion {
   id: string;
@@ -1176,6 +1177,8 @@ export interface AppEventSurveyAnswer {
   questionId: string;
   rating?: number;
   choice?: string;
+  /** A multi question's picks, in the survey's option order. */
+  choices?: string[];
   text?: string;
 }
 
