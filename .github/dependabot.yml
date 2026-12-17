@@ -1,0 +1,42 @@
+version: 2
+updates:
+  # The Expo app. Routine version updates are off (limit 0): Expo SDK pins the
+  # versions it was built with, and a bump outside `npx expo install` breaks that
+  # or pulls in native code, which can only ship in a new store build. The limit
+  # does not apply to security updates, so those pull requests still come.
+  # Before merging one, check whether any package with ios/ or android/ code
+  # changed version: if so it waits for the next binary, not an `eas update`.
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: America/Los_Angeles
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: gomod
+    directory: /backend
+    schedule:
+      interval: monthly
+      time: "06:00"
+      timezone: America/Los_Angeles
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
