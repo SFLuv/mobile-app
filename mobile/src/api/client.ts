@@ -1,4 +1,5 @@
 import { REQUEST_ID_HEADER, newRequestId, recordRequest, reportRequestFailure } from "../services/observability";
+import { RpcError } from "../services/paymentErrors";
 
 export type UserOp = Record<string, unknown>;
 
@@ -76,7 +77,7 @@ export class BackendClient {
       if (REPORTED_RPC_METHODS.has(method)) {
         reportRequestFailure({ ...record, failure: "rpc error", detail: body.error.message });
       }
-      throw new Error(body.error.message || "RPC error");
+      throw new RpcError(body.error.message || "RPC error");
     }
 
     return body.result;
