@@ -9,7 +9,7 @@ updates:
   - package-ecosystem: npm
     directory: /mobile
     schedule:
-      interval: monthly
+      interval: quarterly
       time: "06:00"
       timezone: America/Los_Angeles
     cooldown:
@@ -23,7 +23,7 @@ updates:
   - package-ecosystem: gomod
     directory: /backend
     schedule:
-      interval: monthly
+      interval: quarterly
       time: "06:00"
       timezone: America/Los_Angeles
     cooldown:
