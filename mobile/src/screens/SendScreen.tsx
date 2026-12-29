@@ -23,6 +23,7 @@ import { ScannerCornerGuide } from "../components/ScannerCornerGuide";
 import { SegmentedTabs } from "../components/SegmentedTabs";
 import { ThemedActivityIndicator } from "../components/ThemedActivityIndicator";
 import { useCurrentLocation } from "../hooks/useCurrentLocation";
+import { PaymentUnconfirmedError } from "../services/paymentErrors";
 import { AmountUnit, SendResult } from "../services/smartWallet";
 import type { AppBackendClient } from "../services/appBackend";
 import { AppClientConfig, AppContact, AppLocation, AppWalletOwnerLookup } from "../types/app";
@@ -42,7 +43,7 @@ const SETUP_MERCHANT_RADIUS_METERS = 75;
 
 type RecipientKind = "contact" | "merchant" | "payment-link";
 type SendStep = "recipient" | "amount";
-type SendPhase = "editing" | "sending" | "success" | "failure";
+type SendPhase = "editing" | "sending" | "success" | "failure" | "unconfirmed";
 type TipChoice = "10" | "15" | "20" | "custom";
 type RecipientEntryMode = SendFlowEntryMode;
 
@@ -406,7 +407,7 @@ export function SendScreen({
   const [resultAttempt, setResultAttempt] = useState<SendAttempt | null>(null);
   const [tipChoice, setTipChoice] = useState<TipChoice | null>(null);
   const [customTipInput, setCustomTipInput] = useState("");
-  const [tipStatus, setTipStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [tipStatus, setTipStatus] = useState<"idle" | "sending" | "sent" | "error" | "unconfirmed">("idle");
   const [tipMessage, setTipMessage] = useState<string | null>(null);
   const [noteFocused, setNoteFocused] = useState(false);
   const { permission, access: cameraAccess, ask: askCamera } = useCameraAccess();
@@ -718,7 +719,7 @@ export function SendScreen({
   }, [feedback]);
 
   useEffect(() => {
-    if (phase !== "success" && phase !== "failure") {
+    if (phase !== "success" && phase !== "failure" && phase !== "unconfirmed") {
       resultIconScale.setValue(0.84);
       resultIconOpacity.setValue(0);
       return;
@@ -886,8 +887,8 @@ export function SendScreen({
       await onPrepareSend(target.recipient, normalizedAmount, "token", memoInput.trim());
       setPhase("success");
       triggerClickHaptic(hapticsEnabled, "medium");
-    } catch {
-      setPhase("failure");
+    } catch (error) {
+      setPhase(error instanceof PaymentUnconfirmedError ? "unconfirmed" : "failure");
     }
   }, [
     activeTarget,
@@ -978,7 +979,14 @@ export function SendScreen({
       tipExitTimeoutRef.current = setTimeout(() => {
         exitFlow();
       }, 2000);
-    } catch {
+    } catch (error) {
+      if (error instanceof PaymentUnconfirmedError) {
+        // Stays locked: the tip may still go through, so it can't be sent again
+        // from here.
+        setTipStatus("unconfirmed");
+        setTipMessage(t("send.tipUnconfirmed"));
+        return;
+      }
       tipSubmissionLockedRef.current = false;
       setTipStatus("error");
       setTipMessage(t("send.tipFailed"));
@@ -989,6 +997,10 @@ export function SendScreen({
 
   const handlePrimarySuccessAction = useCallback(() => {
     Keyboard.dismiss();
+    if (tipStatus === "unconfirmed") {
+      exitFlow();
+      return;
+    }
     if (tipSubmissionLockedRef.current || tipStatus === "sending" || tipStatus === "sent") {
       return;
     }
@@ -1337,17 +1349,22 @@ export function SendScreen({
     </View>
   );
 
-  const renderStateScreen = (success: boolean) => {
-    const title = success ? t("send.sent") : t("send.failed");
-    const message = resultAttempt
-      ? success
-        ? t("send.sentAmountTo", { amount: resultAttempt.amountLabel, name: resultAttempt.recipientLabel })
-        : t("send.failedAmountTo", { amount: resultAttempt.amountLabel, name: resultAttempt.recipientLabel })
+  const renderStateScreen = (result: "success" | "failure" | "unconfirmed") => {
+    const success = result === "success";
+    const unconfirmed = result === "unconfirmed";
+    const title = success ? t("send.sent") : unconfirmed ? t("send.unconfirmed") : t("send.failed");
+    const attempt = resultAttempt
+      ? { amount: resultAttempt.amountLabel, name: resultAttempt.recipientLabel }
+      : null;
+    const message = !attempt
+      ? title
       : success
-        ? t("send.sent")
-        : t("send.failed");
+        ? t("send.sentAmountTo", attempt)
+        : unconfirmed
+          ? t("send.unconfirmedAmountTo", attempt)
+          : t("send.failedAmountTo", attempt);
     const canTip = success && Boolean(resultAttempt?.tipTarget);
-    const tipSelectionLocked = tipStatus === "sending" || tipStatus === "sent";
+    const tipSelectionLocked = tipStatus === "sending" || tipStatus === "sent" || tipStatus === "unconfirmed";
     const customTipActive = tipChoice === "custom";
 
     return (
@@ -1362,7 +1379,11 @@ export function SendScreen({
                 style={[
                   styles.resultIconWrap,
                   customTipActive ? styles.resultIconWrapCompact : undefined,
-                  success ? styles.resultIconSuccess : styles.resultIconFailure,
+                  success
+                    ? styles.resultIconSuccess
+                    : unconfirmed
+                      ? styles.resultIconUnconfirmed
+                      : styles.resultIconFailure,
                   {
                     opacity: resultIconOpacity,
                     transform: [{ scale: resultIconScale }],
@@ -1370,7 +1391,7 @@ export function SendScreen({
                 ]}
               >
                 <Ionicons
-                  name={success ? "checkmark" : "close"}
+                  name={success ? "checkmark" : unconfirmed ? "time-outline" : "close"}
                   size={customTipActive ? 38 : 68}
                   color={palette.white}
                 />
@@ -1499,6 +1520,8 @@ export function SendScreen({
                         <Ionicons name="checkmark-circle" size={16} color={palette.success} />
                       ) : tipStatus === "error" ? (
                         <Ionicons name="close-circle" size={16} color={palette.danger} />
+                      ) : tipStatus === "unconfirmed" ? (
+                        <Ionicons name="time-outline" size={16} color={palette.warning} />
                       ) : null}
                       <Text
                         style={[
@@ -1507,7 +1530,9 @@ export function SendScreen({
                             ? styles.tipMessageTextSuccess
                             : tipStatus === "error"
                               ? styles.tipMessageTextError
-                              : undefined,
+                              : tipStatus === "unconfirmed"
+                                ? styles.tipMessageTextUnconfirmed
+                                : undefined,
                         ]}
                       >
                         {tipMessage}
@@ -1534,9 +1559,16 @@ export function SendScreen({
                     </View>
                   ) : (
                     <Text style={styles.primaryButtonText}>
-                      {selectedTipAmountRaw && selectedTipAmountRaw.gt(0) ? t("send.sendTip") : t("common.done")}
+                      {tipStatus !== "unconfirmed" && selectedTipAmountRaw && selectedTipAmountRaw.gt(0)
+                        ? t("send.sendTip")
+                        : t("common.done")}
                     </Text>
                   )}
+                </Pressable>
+              ) : unconfirmed ? (
+                // No way to send it again from here: it may already be on its way.
+                <Pressable style={styles.primaryButton} onPress={exitFlow}>
+                  <Text style={styles.primaryButtonText}>{t("common.done")}</Text>
                 </Pressable>
               ) : (
                 <>
@@ -1566,12 +1598,8 @@ export function SendScreen({
     );
   }
 
-  if (phase === "success") {
-    return renderStateScreen(true);
-  }
-
-  if (phase === "failure") {
-    return renderStateScreen(false);
+  if (phase === "success" || phase === "failure" || phase === "unconfirmed") {
+    return renderStateScreen(phase);
   }
 
   return (
@@ -2071,6 +2099,9 @@ function createStyles(
     resultIconFailure: {
       backgroundColor: palette.danger,
     },
+    resultIconUnconfirmed: {
+      backgroundColor: palette.warning,
+    },
     resultTitle: {
       color: palette.text,
       fontSize: 28,
@@ -2194,6 +2225,9 @@ function createStyles(
     },
     tipMessageTextError: {
       color: palette.danger,
+    },
+    tipMessageTextUnconfirmed: {
+      color: palette.warning,
     },
     buttonRow: {
       flexDirection: "row",

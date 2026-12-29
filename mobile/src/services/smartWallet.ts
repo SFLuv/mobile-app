@@ -1,6 +1,7 @@
 import { ethers } from "ethers";
 import { BackendClient } from "../api/client";
 import { AppClientConfig, AppTransaction } from "../types/app";
+import { PaymentUnconfirmedError, provesNothingWasSent } from "./paymentErrors";
 import { pollForReceipt } from "./receiptPolling";
 
 export type UserOpRPC = {
@@ -442,9 +443,23 @@ export class SmartWalletService {
     const userOpHash: string = await this.tokenEntryPoint.getUserOpHash(userOp);
     userOp.signature = await this.ownerSigner.signMessage(ethers.utils.arrayify(userOpHash));
 
-    const sentUserOpHash = (await this.backend.sendUserOp(userOp, this.walletConfig.entryPoint)) as string;
+    // From here on the payment may have gone out, whatever the answer looks
+    // like: a dropped reply says nothing about whether the engine took it.
+    let sentUserOpHash: string;
+    try {
+      sentUserOpHash = (await this.backend.sendUserOp(userOp, this.walletConfig.entryPoint)) as string;
+    } catch (error) {
+      if (provesNothingWasSent(error)) {
+        throw error;
+      }
+      throw new PaymentUnconfirmedError(
+        `We sent this payment but couldn't confirm it. Check your Activity before trying again. (${
+          error instanceof Error ? error.message : String(error)
+        })`,
+      );
+    }
     if (!sentUserOpHash) {
-      throw new Error("eth_sendUserOperation returned empty hash");
+      throw new PaymentUnconfirmedError("We sent this payment but couldn't confirm it. Check your Activity before trying again.");
     }
 
     const polled = await pollForReceipt(() => this.backend.getReceipt(sentUserOpHash), 60, () => sleep(2_000));
@@ -467,7 +482,7 @@ export class SmartWalletService {
     // may still land. Resolving quietly here is how a dropped payment once
     // wore a success screen; only an explicit answer from the chain gets to
     // do that now.
-    throw new Error(
+    throw new PaymentUnconfirmedError(
       polled.lastError
         ? "We couldn't reach the network to confirm this payment. Check your Activity before trying again — it has probably gone through."
         : "The network did not confirm this payment in time. Check your Activity before trying again — it may still go through.",
@@ -535,7 +550,8 @@ export class SmartWalletService {
         // it is about the value, and deserves its own message.
         const dataProblem = proof.verifyData?.(String(log?.data || "0x"));
         if (dataProblem) {
-          throw new Error(dataProblem);
+          // A transfer between the right two people did happen.
+          throw new PaymentUnconfirmedError(dataProblem);
         }
         return;
       }

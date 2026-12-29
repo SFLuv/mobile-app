@@ -58,6 +58,7 @@ import {
 } from "../utils/mentions";
 import { noteRead } from "../services/pendingReads";
 import { triggerClickHaptic } from "../utils/haptics";
+import { PaymentUnconfirmedError } from "../services/paymentErrors";
 import type { RealtimeEvent } from "../services/realtime";
 import { useTypingIndicators, useTypingReporter } from "../hooks/useRealtime";
 import { useKeyboardLift } from "../hooks/useKeyboardLift";
@@ -1147,6 +1148,14 @@ export function ChatScreen({
       setReplyingTo(null);
       reportTyping(false);
     } catch (e) {
+      if (e instanceof PaymentUnconfirmedError) {
+        // Taken out of the composer, because the send button would send it
+        // again and the first one may still go through. Said in a dialog: a
+        // toast is gone before anyone has read what to do about it.
+        setStaged(null);
+        Alert.alert(t("send.unconfirmed"), t("chat.paymentUnconfirmed"));
+        return;
+      }
       onToast(e instanceof BulletinRequestError ? e.message : t("chat.couldnTSendThat"), "error");
     } finally {
       setSending(false);

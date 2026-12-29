@@ -93,6 +93,7 @@ import {
   watchForStuck,
   wrapRoot,
 } from "./src/services/observability";
+import { PaymentUnconfirmedError } from "./src/services/paymentErrors";
 import {
   clearCachedRouteDiscovery,
   createSmartWalletServiceFromSigner,
@@ -6566,6 +6567,16 @@ function WalletAppShellContent({
     }
   };
 
+  /** Bring the balance and Activity up to date with a payment that went out, or may have. */
+  const refreshAfterPayment = () => {
+    const activeAddress = smartAddressRef.current || selectedCandidate?.accountAddress || "";
+    void refreshSelectedWalletBalance({ silent: true });
+    if (activeAddress) {
+      void refreshWalletTransactionsFromBackend(activeAddress, { silent: true });
+      void refreshActivityTransactionsFromBackend(activeAddress, { silent: true });
+    }
+  };
+
   /**
    * A transfer, timed and reported. Confirmation polls for up to two minutes,
    * so "stuck" here means well past that; a failure the user sees as an error
@@ -6577,6 +6588,10 @@ function WalletAppShellContent({
       return await send();
     } catch (error) {
       reportHandledError(label, error);
+      if (error instanceof PaymentUnconfirmedError) {
+        // They are told to look in Activity, so it has to be up to date.
+        refreshAfterPayment();
+      }
       throw error;
     } finally {
       finished();
@@ -6608,12 +6623,7 @@ function WalletAppShellContent({
         // Memo save failure should not block the transfer UX.
       });
     }
-    const activeAddress = smartAddressRef.current || selectedCandidate?.accountAddress || "";
-    void refreshSelectedWalletBalance({ silent: true });
-    if (activeAddress) {
-      void refreshWalletTransactionsFromBackend(activeAddress, { silent: true });
-      void refreshActivityTransactionsFromBackend(activeAddress, { silent: true });
-    }
+    refreshAfterPayment();
     void loadAppProfile();
     return result;
   };
@@ -6656,13 +6666,14 @@ function WalletAppShellContent({
 
     const result = await sendWatched("payment: send in chat", () => runtime.service!.sendSFLUV(payAddress, amount, "token"));
     if (!result.txHash) {
-      throw new Error(t("app.theTransferDidnTGo"));
+      // The receipt showed the transfer and left out its hash.
+      throw new PaymentUnconfirmedError("The payment was confirmed without a transaction hash.");
     }
 
-    // Base units, which is what the server stores. Six decimals, floored —
-    // rounding up would claim more than was sent.
-    const claimed = BigInt(Math.floor(Number(amount) * 1_000_000)).toString();
     try {
+      // Base units, which is what the server stores, read from the digits typed:
+      // 2.01 * 1_000_000 is 2009999.9999999998.
+      const claimed = ethers.utils.parseUnits(amount.trim(), clientConfig.tokenDecimals).toString();
       await backendClient.attachConversationPayment(conversationId, result.txHash, {
         amountSfluvBase: claimed,
         note,
@@ -6673,12 +6684,7 @@ function WalletAppShellContent({
       showToast(t("app.paymentSentButItCouldn"), "error");
     }
 
-    const activeAddress = smartAddressRef.current || selectedCandidate?.accountAddress || "";
-    void refreshSelectedWalletBalance({ silent: true });
-    if (activeAddress) {
-      void refreshWalletTransactionsFromBackend(activeAddress, { silent: true });
-      void refreshActivityTransactionsFromBackend(activeAddress, { silent: true });
-    }
+    refreshAfterPayment();
   };
 
   const refreshEverything = async () => {
