@@ -120,6 +120,15 @@ Development build / push registration:
 - `EXPO_PUBLIC_EAS_PROJECT_ID=<expo eas project id>`
   - required for Expo push-token registration in a development build
 
+## Dependency overrides and patches
+
+`overrides` in `package.json` lifts packages that Expo, React Native or another parent pins to an older version. Each ranged key includes the version it resolves to (`glob@<15` for glob 14), because npm 10 otherwise drops the override on the next install.
+
+Three of the patches in `patches/` exist only because of an override, so remove each pair together when Expo catches up:
+
+- `metro` and `@expo/metro/metro`: Metro reads image files itself, for `image-size` 2.
+- `expo/@expo/cli`: the CLI unpacks its project template with `tar` 8.
+
 ## Notes
 
 - OAuth deep-link callback uses app scheme `sfluvwallet`.
